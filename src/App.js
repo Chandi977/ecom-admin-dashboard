@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import classNames from "classnames";
-import { Route, useLocation } from "react-router-dom";
+import { Redirect, Route, useLocation } from "react-router-dom";
 import { CSSTransition } from "react-transition-group";
 
 import { AppTopbar } from "./AppTopbar";
@@ -54,7 +54,6 @@ import { ProductCreate } from "./features/products/ProductCreate";
 import Deals from "./pages/deals/Deals";
 import Deal from "./pages/deals/Deal";
 import Enquiries from "./pages/enquiries/Enquiries";
-import LeadsCRM from "./pages/leads/LeadsCRM";
 import LeadDetail from "./pages/leads/LeadDetail";
 import Reviews from "./pages/reviews/Reviews";
 import AllAdmin from "./pages/Admin/adminTable";
@@ -65,7 +64,6 @@ import CouponUpdate from "./pages/Coupon/CouonUpdate";
 import Analytics from "./pages/analytics/Analytics";
 import DemandSignals from "./pages/analytics/DemandSignals";
 import Notifications from "./pages/Notifications/Notifications";
-import PromotionalEmail from "./pages/PromotionalEmail/PromotionalEmail";
 import { clearAuthSession, getStoredAuthSession, isTokenExpired } from "./utils/authSession";
 import { ADMIN_PANEL_ROLES } from "./rbac/permissions";
 import { usePermissions } from "./hooks/usePermissions";
@@ -77,6 +75,9 @@ const ROLES_FULL = ["admin", "manager"]; // staff accounts, marketing blasts, le
 const ROLES_OPS = ["admin", "manager", "general", "catalog-manager"]; // operational + catalog write pages
 const ROLES_CATALOG = ["admin", "manager", "general", "seo", "catalog-manager"]; // catalog/analytics pages the seo role also needs
 const ROLES_MERCH = ["admin", "manager", "general"]; // coupons/deals — never granted to catalog-manager
+
+const PromotionalEmailRedirect = () => <Redirect to="/notifications?tab=email" />;
+const EnquiriesRedirect = () => <Redirect to="/enquiries" />;
 
 const App = () => {
     const history = useHistory();
@@ -229,17 +230,20 @@ const App = () => {
         { label: "Admin", icon: "pi pi-user", to: "/admin", permissions: ["user:read", "user:write"] },
         // brand:write (not brand:read) — the seo role reads brands but has no page for them.
         { label: "Brands", icon: "pi pi-question", to: "/brands", permissions: ["brand:write"], legacyRoles: ["digital marketing"] },
-        { label: "Category", icon: "pi pi-list", to: "/categories", permissions: ["category:read"], legacyRoles: ["digital marketing"] },
+        {
+            label: "Products", icon: "pi pi-box",
+            items: [
+                { label: "Category", icon: "pi pi-list", to: "/categories", permissions: ["category:read"], legacyRoles: ["digital marketing"] },
+                { label: "Subcategory", icon: "pi pi-server", to: "/subcategories", permissions: ["subcategory:read"] },
+                { label: "Products", icon: "pi pi-box", to: "/products", permissions: ["product:read"] },
+            ],
+        },
         { label: "Pincodes", icon: "pi pi-map-marker", to: "/pincode", permissions: ["pincode:write"], legacyRoles: ["catalog-manager"] },
-        { label: "SubCategory", icon: "pi pi-server", to: "/subcategories", permissions: ["subcategory:read"] },
         { label: "Coupon", icon: "pi pi-tags", to: "/coupon", permissions: ["coupon:write"] },
-        { label: "Product", icon: "pi pi-box", to: "/products", permissions: ["product:read"] },
         { label: "Orders", icon: "pi pi-shopping-cart", to: "/orders", permissions: ["order:read"] },
-        { label: "Enquiries", icon: "pi pi-inbox", to: "/enquiries", permissions: ["lead:read", "contact:write"] },
-        { label: "Leads CRM", icon: "pi pi-briefcase", to: "/leads", permissions: ["lead:read"] },
+        { label: "CRM", icon: "pi pi-inbox", to: "/enquiries", permissions: ["lead:read", "contact:write"] },
         { label: "Reviews", icon: "pi pi-star", to: "/reviews", permissions: ["review:read", "review:moderate"] },
-        { label: "Notifications", icon: "pi pi-bell", to: "/notifications", permissions: ["notification:read"] },
-        { label: "Promotional Email", icon: "pi pi-megaphone", to: "/promotional-email", permissions: ["marketing:write"] },
+        { label: "Notifications & Email", icon: "pi pi-bell", to: "/notifications", permissions: ["notification:read", "marketing:read", "marketing:write"] },
         { label: "Analytics", icon: "pi pi-chart-line", to: "/analytics", permissions: ["analytics:read"] },
         { label: "Demand Signals", icon: "pi pi-chart-bar", to: "/demand-signals", permissions: ["marketing:read"] },
     ];
@@ -252,9 +256,17 @@ const App = () => {
         return canAny(item.permissions);
     };
 
+    const filterMenu = (items) => items.flatMap(({ permissions, legacyRoles, items: children, ...item }) => {
+        if (children) {
+            const visibleChildren = filterMenu(children);
+            return visibleChildren.length ? [{ ...item, items: visibleChildren }] : [];
+        }
+        return isMenuItemVisible({ ...item, permissions, legacyRoles }) ? [item] : [];
+    });
+
     const menu = [
         {
-            items: MENU_MODEL.filter(isMenuItemVisible).map(({ permissions, legacyRoles, ...item }) => item),
+            items: filterMenu(MENU_MODEL),
         },
     ];
 
@@ -305,17 +317,17 @@ const App = () => {
                                 <ProtectedRoute exact path="/orders" component={Orders} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/orderdetail/:id" component={OrderDetail} allowedRoles={ROLES_OPS} />
 
-                                {/* Customer Data & Queries */}
+                                {/* Enquiries & Leads — one CRM for every website form source */}
                                 <ProtectedRoute exact path="/enquiries" component={Enquiries} allowedRoles={ROLES_OPS} />
-                                <ProtectedRoute exact path="/data/customer" component={Enquiries} allowedRoles={ROLES_OPS} />
-                                <ProtectedRoute exact path="/data/contact" component={Enquiries} allowedRoles={ROLES_OPS} />
-                                <ProtectedRoute exact path="/leads" component={LeadsCRM} allowedRoles={ROLES_OPS} />
+                                <ProtectedRoute exact path="/leads" component={EnquiriesRedirect} allowedRoles={ROLES_OPS} />
+                                <ProtectedRoute exact path="/data/customer" component={EnquiriesRedirect} allowedRoles={ROLES_OPS} />
+                                <ProtectedRoute exact path="/data/contact" component={EnquiriesRedirect} allowedRoles={ROLES_OPS} />
+                                <ProtectedRoute exact path="/custom-packaging" component={EnquiriesRedirect} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/leads/:id" component={LeadDetail} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/reviews" component={Reviews} allowedRoles={ROLES_OPS} />
-                                <ProtectedRoute exact path="/custom-packaging" component={Enquiries} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/notify" component={Notifications} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/notifications" component={Notifications} allowedRoles={ROLES_OPS} />
-                                <ProtectedRoute exact path="/promotional-email" component={PromotionalEmail} allowedRoles={ROLES_FULL} />
+                                <ProtectedRoute exact path="/promotional-email" component={PromotionalEmailRedirect} allowedRoles={ROLES_FULL} />
 
                                 {/* Configuration */}
                                 <ProtectedRoute exact path="/pincode" component={PinCodes} allowedRoles={ROLES_OPS} />

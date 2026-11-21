@@ -1,15 +1,12 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { lazy, Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { TabView, TabPanel } from "primereact/tabview";
 import { DataTable } from "primereact/datatable";
 import { Column } from "primereact/column";
 import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
-import { InputTextarea } from "primereact/inputtextarea";
 import { Dropdown } from "primereact/dropdown";
-import { SelectButton } from "primereact/selectbutton";
 import { Checkbox } from "primereact/checkbox";
 import { Tag } from "primereact/tag";
-import { ProgressBar } from "primereact/progressbar";
 import { confirmDialog, ConfirmDialog } from "primereact/confirmdialog";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
@@ -19,11 +16,13 @@ import { handleGetRequest } from "../../services/GetTemplate";
 import { handlePostRequest } from "../../services/PostTemplate";
 import { handlePatchRequest } from "../../services/PatchTemplate";
 import { handleDeleteRequest } from "../../services/DeleteTemplate";
-import { productService } from "../../services/productService";
 import { readTabularFileAsText } from "../../utils/readTabularFile";
 import { exportJsonToExcel } from "../../utils/exportToExcel";
 import { can } from "../../rbac/permissions";
 import PromoEmailPreview from "./PromoEmailPreview";
+const EmailDesigner = lazy(() => import("./EmailDesigner"));
+import { normalizeCanvasEmail } from "./normalizeCanvasEmail";
+import { buildEmailDocument } from "./emailBlocks.mjs";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,54 +41,31 @@ const STATUS_FILTER_OPTIONS = [
     { label: "Unsubscribed", value: "unsubscribed" },
 ];
 
-const LAYOUT_OPTIONS = [
-    { label: "Branded template", value: "branded" },
-    { label: "Full custom HTML", value: "custom" },
-];
-
-// Editable full-HTML scaffold for custom mode — a responsive email skeleton with
-// its own header/footer the author can redesign top-to-bottom. `{{unsubscribe_url}}`
-// is swapped for each recipient's real unsubscribe link at send time.
-const STARTER_HTML = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-</head>
-<body style="margin:0;padding:0;background:#f4f4f7;font-family:Arial,Helvetica,sans-serif;color:#333;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:24px 12px;">
-    <tr><td align="center">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden;">
-        <!-- Header -->
-        <tr><td style="background:#111827;padding:24px;text-align:center;">
-          <h1 style="margin:0;color:#ffffff;font-size:22px;">Your Brand</h1>
-        </td></tr>
-        <!-- Body -->
-        <tr><td style="padding:32px 28px;">
-          <h2 style="margin:0 0 16px;color:#111827;font-size:24px;">Big headline goes here</h2>
-          <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#4b5563;">
-            Write your promotional message here. You have full control of this HTML — colours, layout, images, everything.
-          </p>
-          <p style="text-align:center;margin:28px 0;">
-            <a href="https://example.com" style="background:#4f46e5;color:#ffffff;text-decoration:none;padding:14px 30px;border-radius:8px;font-weight:bold;display:inline-block;">Call to action</a>
-          </p>
-        </td></tr>
-        <!-- Footer -->
-        <tr><td style="background:#f4f4f7;padding:22px;text-align:center;font-size:12px;color:#9ca3af;">
-          <p style="margin:0 0 6px;">You are receiving this email because you subscribed.</p>
-          <p style="margin:0;"><a href="{{unsubscribe_url}}" style="color:#9ca3af;">Unsubscribe</a></p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-
 const PAGE_CSS = `
-.promo-page{width:100%;}
-.promo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;}
-@media (max-width:1100px){.promo-grid{grid-template-columns:1fr;}}
-.promo-field{margin-bottom:1rem;}
+.promo-page{width:100%;--promo-navy:#102050;--promo-border:#dce3ed;}
+.promo-page .card{border:1px solid var(--promo-border);box-shadow:none;}
+.promo-page h4{font-size:21px;color:var(--promo-navy);}
+.promo-section-title{font-size:15px;color:var(--promo-navy);border-bottom:1px solid #dce3ed;padding-bottom:6px;margin:14px 0 10px;}
+.promo-page button:focus-visible{outline:3px solid #4478c5;outline-offset:3px;}
+@media(max-width:600px){.promo-page .card{padding:12px;}}
+
+.promo-grid{display:grid;grid-template-columns:minmax(0,var(--editor-width,55%)) 16px minmax(0,1fr);gap:0;align-items:start;}
+.promo-grid>div{min-width:0;}
+.promo-divider{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;min-height:160px;border:0;background:transparent;padding:0;}
+.promo-divider:before{content:"";position:absolute;top:0;bottom:0;left:7px;width:2px;background:#dce3ed;}
+.promo-divider:after{content:"";position:absolute;top:260px;left:4px;width:8px;height:48px;border-radius:5px;background:#94a3b8;}
+.promo-divider:hover:after,.promo-divider:focus-visible:after{background:#2563eb;}
+.promo-grid.is-resizing{user-select:none;}
+.promo-grid.is-resizing iframe{pointer-events:none!important;}
+@media(max-width:900px){.promo-grid{grid-template-columns:minmax(0,1fr);gap:24px;}.promo-divider{display:none;}}
+.promo-field{margin-bottom:10px;}
+.promo-message-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.promo-message-fields .p-inputtext{padding:8px 10px;font-size:13px;}
+.promo-page .p-tabview .p-tabview-nav li .p-tabview-nav-link{padding:10px 14px;font-size:13px;}
+.promo-page .p-tabview .p-tabview-panels{padding:12px 0;}
+.promo-page .promo-field>.p-button,.promo-page .promo-field [aria-label="Email layout"] .p-button,.promo-page .promo-toolbar>.p-button{padding:7px 10px;font-size:12px;}
+@container(max-width:540px){.promo-message-fields{grid-template-columns:1fr;gap:0;}}
+.promo-grid>div:first-child{container-type:inline-size;}
 .promo-field label{display:block;font-weight:600;color:#334155;margin-bottom:.35rem;font-size:.9rem;}
 .promo-field small{color:#94a3b8;}
 .promo-audience{display:flex;flex-direction:column;gap:.55rem;border:1px solid #e5e9f2;border-radius:12px;padding:1rem;}
@@ -100,33 +76,88 @@ const PAGE_CSS = `
 .promo-audience-hint{color:#94a3b8;font-size:.78rem;}
 .promo-audience-count{margin-left:auto;font-weight:700;color:#475569;white-space:nowrap;}
 .promo-total{display:flex;align-items:center;justify-content:space-between;margin-top:.4rem;padding:.75rem 1rem;background:#f0f6ff;border:1px solid #d6e4ff;border-radius:12px;font-weight:600;color:#1d4ed8;}
-.promo-preview-wrap{position:sticky;top:1rem;}
-.promo-toolbar{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1rem;}
+.promo-preview-wrap{width:100%;position:sticky;top:16px;}
+.promo-toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:8px;}
 .promo-toolbar .p-inputtext{min-width:220px;}
 .promo-hint-line{color:#64748b;font-size:.85rem;margin:.25rem 0 1rem;}
+/* Dense compose controls keep the editing canvas near the top. */
+.promo-page .card{padding:12px 14px;}
+.promo-page h4{font-size:18px;line-height:1.2;}
+.promo-page .p-tabview .p-tabview-nav li .p-tabview-nav-link{padding:7px 10px;font-size:12px;}
+.promo-page .p-tabview .p-tabview-panels{padding:8px 0;}
+.promo-field{margin-bottom:6px;}
+.promo-field label{font-size:12px;margin-bottom:3px;}
+.promo-message-fields{gap:8px;}
+.promo-message-fields .p-inputtext{padding:6px 8px;font-size:12px;}
+.promo-page .promo-field>.p-button,.promo-page .promo-field [aria-label="Email layout"] .p-button,.promo-page .promo-toolbar>.p-button{padding:5px 8px;font-size:11px;}
+.promo-toolbar{gap:5px;margin-bottom:5px;}
+.promo-hint-line{font-size:11px;margin:2px 0 5px;}
+.promo-section-title{font-size:14px;margin:10px 0 7px;padding-bottom:4px;}
+
+.promo-compose-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin:2px 0 6px;}
+.promo-compose-controls .promo-layout-control{display:flex;align-items:center;gap:8px;margin:0;}
+.promo-compose-controls .promo-layout-control>label{margin:0;white-space:nowrap;}
+.promo-compose-controls .promo-editor-actions{margin:0;gap:5px;}
+@container(max-width:480px){.promo-compose-controls{justify-content:flex-start;}}
+
 `;
 
-function PromotionalEmail() {
+function PromotionalEmail({ embedded = false }) {
     const dispatch = useDispatch();
+    const mounted = useRef(true);
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
     // Sending / testing a campaign and managing subscribers need marketing:write;
     // even looking at the audience, subscribers and history needs marketing:read.
     const canWrite = can("marketing:write");
     const canRead = can("marketing:read") || canWrite;
     const [activeTab, setActiveTab] = useState(0);
+    const splitRef = useRef(null);
+    const [editorWidth, setEditorWidth] = useState(55);
+    const [resizingPanels, setResizingPanels] = useState(false);
+    const clampPanel = value => Math.max(30, Math.min(75, value));
+    const resizePanels = event => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setResizingPanels(true);
+    };
+    const movePanels = event => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const rect = splitRef.current.getBoundingClientRect();
+        setEditorWidth(clampPanel((event.clientX - rect.left) / (rect.width - 16) * 100));
+    };
+    const stopPanelResize = event => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        setResizingPanels(false);
+    };
+
 
     /* ------------------------------- Compose ------------------------------- */
     const [subject, setSubject] = useState("");
     const [previewText, setPreviewText] = useState("");
-    const [layoutMode, setLayoutMode] = useState("branded"); // "branded" | "custom"
-    const [customHtml, setCustomHtml] = useState("");
-    const [heading, setHeading] = useState("");
-    const [bodyText, setBodyText] = useState("");
-    const [imageUrl, setImageUrl] = useState("");
-    const [imageFileName, setImageFileName] = useState("");
+    const [documentHtml, setDocumentHtml] = useState("<p><br></p>");
+    const [layoutMode, setLayoutMode] = useState("branded");
+    const [designerProject, setDesignerProject] = useState(null);
+    const [designerRevision, setDesignerRevision] = useState(0);
+    const designerRef = useRef(null);
+    const handleDesignChange = useCallback(({ html, project }) => { setDocumentHtml(html); setDesignerProject(project); }, []);
     const [uploadingImage, setUploadingImage] = useState(false);
-    const [uploadProgress, setUploadProgress] = useState(0);
-    const [ctaLabel, setCtaLabel] = useState("Shop Now");
-    const [ctaUrl, setCtaUrl] = useState("https://store.prempackaging.com");
+    const [sourceHtml, setSourceHtml] = useState(null);
+    const rawHtml = sourceHtml ?? documentHtml;
+    const parsedEmail = new DOMParser().parseFromString(normalizeCanvasEmail(rawHtml), "text/html");
+    const emailHtml = layoutMode === "branded" ? Array.from(parsedEmail.head.querySelectorAll("style")).map(node => node.outerHTML).join("") + parsedEmail.body.innerHTML : "<!doctype html>" + parsedEmail.documentElement.outerHTML;
+    const openSource = () => {
+        const snapshot = designerRef.current?.flush();
+        if(snapshot) handleDesignChange(snapshot);
+        const content = buildContent();
+        setSourceHtml(content.html || content.body);
+    };
+    const openVisual = () => { setDocumentHtml(sourceHtml ?? documentHtml); setDesignerProject(null); setDesignerRevision(value => value + 1); setSourceHtml(null); };
+    const downloadHtml = () => {
+        const content = buildContent();
+        const url = URL.createObjectURL(new Blob([content.html || content.body], { type: "text/html;charset=utf-8" }));
+        const link = document.createElement("a"); link.href = url; link.download = "promotional-email.html"; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
 
     const [audiences, setAudiences] = useState({ customers: true, subscribers: true, contacts: false, leads: false });
     const [counts, setCounts] = useState({ counts: {}, total: 0 });
@@ -137,16 +168,41 @@ function PromotionalEmail() {
     const [testEmail, setTestEmail] = useState("");
     const [sendingTest, setSendingTest] = useState(false);
 
-    const heroInputRef = useRef(null);
+
+    const [savingDraft, setSavingDraft] = useState(false);
+    const [draftId, setDraftId] = useState(null);
+    const saveDraft = async () => {
+        setSavingDraft(true);
+        try {
+            const res = await dispatch(handlePostRequest({ id: draftId || undefined, subject, previewText, content: buildContent(), audiences: selectedAudienceKeys }, "/marketing/campaigns/save", false, true));
+            if (res?.success) { setDraftId(res.data?._id || draftId); toast.success("Draft saved"); fetchCampaigns(); }
+        } finally { setSavingDraft(false); }
+    };
+    const reuseCampaign = async (row) => {
+        const c = row.content || {};
+        setDesignerProject(c.editorProject || null);
+        setDesignerRevision(value => value + 1);
+        setDraftId(row.status === "draft" ? row._id : null);
+        setSubject(row.subject || ""); setPreviewText(row.previewText || "");
+        setLayoutMode(c.mode === "branded" ? "branded" : "custom");
+        if (Array.isArray(c.blocks)) { setDocumentHtml(buildEmailDocument(c.blocks, c.mode === "branded")); setSourceHtml(null); }
+        else if (c.mode === "custom") { setDocumentHtml(c.html || "<p><br></p>"); setSourceHtml(null); }
+        else if (c.body && !c.heading && !c.imageUrl && !c.ctaLabel) { setDocumentHtml(c.body); setSourceHtml(null); }
+        else {
+            const res = await dispatch(handlePostRequest({ subject: row.subject, previewText: row.previewText, content: c }, "/marketing/campaigns/preview", false, false));
+            if (!res?.success || !res.data?.html) { toast.warn("Could not open this older email. Please retry."); return; }
+            setLayoutMode("custom"); setDocumentHtml(res.data.html.replace(/#unsubscribe-preview/g, "{{unsubscribe_url}}")); setSourceHtml(null);
+        }
+        setAudiences(Object.fromEntries(AUDIENCE_META.map(a => [a.key, (row.audiences || []).includes(a.key)])));
+        setActiveTab(0);
+    };
+
 
     const selectedAudienceKeys = Object.keys(audiences).filter((k) => audiences[k]);
-    // Author wrote HTML tags → we render the body verbatim (matches the backend).
-    const bodyIsHtml = /<[a-z][\s\S]*>/i.test(bodyText);
-
     const fetchCounts = useCallback(async () => {
         if (!canRead) return;
         const res = await handleGetRequest("/marketing/audience");
-        if (res?.success) setCounts(res.data || { counts: {}, total: 0 });
+        if (mounted.current && res?.success) setCounts(res.data || { counts: {}, total: 0 });
     }, [canRead]);
 
     // Exact de-duplicated recipient count for the current selection (server-side,
@@ -155,10 +211,12 @@ function PromotionalEmail() {
         if (!canRead) return undefined;
         const keys = Object.keys(audiences).filter((k) => audiences[k]);
         if (keys.length === 0) {
+            setComputing(false);
             setRecipientCount(0);
             return undefined;
         }
         let cancelled = false;
+        setRecipientCount(null);
         setComputing(true);
         const t = setTimeout(async () => {
             const res = await dispatch(
@@ -181,59 +239,21 @@ function PromotionalEmail() {
 
     const toggleAudience = (key) => setAudiences((prev) => ({ ...prev, [key]: !prev[key] }));
 
-    const buildContent = () => ({
-        mode: layoutMode,
-        html: layoutMode === "custom" ? customHtml : "",
-        heading: heading.trim(),
-        body: bodyText,
-        imageUrl: imageUrl.trim(),
-        ctaLabel: ctaLabel.trim(),
-        ctaUrl: ctaUrl.trim(),
-    });
-
-    const handleHeroUpload = async (file) => {
-        if (!file) return;
-        if (!canWrite) {
-            toast.info("You do not have permission to send promotional emails.");
-            return;
-        }
-        if (!file.type?.startsWith("image/")) {
-            toast.warn("Upload an image file");
-            return;
-        }
-        setImageFileName(file.name);
-        setUploadProgress(0);
-        setUploadingImage(true);
-        try {
-            const result = await productService.uploadImage(file, (p) => setUploadProgress(p));
-            if (!result?.url) throw new Error("Upload response did not include an image URL");
-            setImageUrl(result.url);
-            setUploadProgress(100);
-            toast.success("Image uploaded");
-        } catch (error) {
-            setImageFileName("");
-            toast.error(`Image upload failed: ${error?.message || "Something went wrong"}`);
-        } finally {
-            setUploadingImage(false);
-        }
+    const buildContent = () => {
+        const snapshot = sourceHtml === null ? designerRef.current?.flush() : null;
+        const value = snapshot?.html || emailHtml;
+        const parsed = new DOMParser().parseFromString(normalizeCanvasEmail(value), "text/html");
+        const body = Array.from(parsed.head.querySelectorAll("style")).map(node => node.outerHTML).join("") + parsed.body.innerHTML;
+        return { mode: layoutMode, html: layoutMode === "custom" ? "<!doctype html>" + parsed.documentElement.outerHTML : "", body: layoutMode === "branded" ? body : "", editorProject: sourceHtml === null ? snapshot?.project || designerProject : undefined };
     };
 
     const validateCompose = () => {
-        if (!subject.trim()) {
-            toast.warn("Add a subject line");
-            return false;
-        }
-        if (layoutMode === "custom") {
-            if (!customHtml.trim()) {
-                toast.warn("Add the email HTML for the custom layout");
-                return false;
-            }
-            return true;
-        }
-        if (!bodyText.trim() && !heading.trim() && !imageUrl.trim()) {
-            toast.warn("Add some content (heading, body or an image)");
-            return false;
-        }
+        if (uploadingImage) { toast.warn("Wait for image uploads to finish"); return false; }
+        if (!subject.trim()) { toast.warn("Add a subject line"); return false; }
+        const outgoing = buildContent();
+        const content = new DOMParser().parseFromString(outgoing.html || outgoing.body, "text/html");
+        const error = content.body.textContent.trim() || content.querySelector("img,hr") ? "" : "Add text or images to your email";
+        if (error) { toast.warn(error); return false; }
         return true;
     };
 
@@ -282,6 +302,7 @@ function PromotionalEmail() {
             if (res?.success) {
                 toast.success(res.message || "Campaign started");
                 fetchCampaigns();
+                setDraftId(null);
                 setActiveTab(2);
             }
         } finally {
@@ -334,12 +355,12 @@ function PromotionalEmail() {
                 q: subSearch || undefined,
                 status: subStatus || undefined,
             });
-            if (res?.success) {
+            if (mounted.current && res?.success) {
                 setSubscribers(Array.isArray(res.data) ? res.data : []);
                 setSubsTotal(res.meta?.total ?? (Array.isArray(res.data) ? res.data.length : 0));
             }
         } finally {
-            setSubsLoading(false);
+            if (mounted.current) setSubsLoading(false);
         }
     }, [subSearch, subStatus, canRead]);
 
@@ -469,10 +490,10 @@ function PromotionalEmail() {
         if (!canRead) return;
         setCampaignsLoading(true);
         try {
-            const res = await handleGetRequest("/marketing/campaigns", { limit: 100 });
-            if (res?.success) setCampaigns(Array.isArray(res.data) ? res.data : []);
+            const res = await handleGetRequest("/marketing/campaigns", { limit: 100, status: "all" });
+            if (mounted.current && res?.success) setCampaigns(Array.isArray(res.data) ? res.data : []);
         } finally {
-            setCampaignsLoading(false);
+            if (mounted.current) setCampaignsLoading(false);
         }
     }, [canRead]);
 
@@ -550,7 +571,7 @@ function PromotionalEmail() {
                     <div className="card">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: ".5rem" }}>
                             <div>
-                                <h4 style={{ margin: 0 }}>Promotional Email</h4>
+                                {!embedded && <h4 style={{ margin: 0 }}>Promotional Email</h4>}
                                 <p className="promo-hint-line" style={{ margin: ".25rem 0 0" }}>
                                     Compose a promotional email, preview it live, and send it to your customers and subscribers.
                                 </p>
@@ -561,9 +582,10 @@ function PromotionalEmail() {
                         <TabView activeIndex={activeTab} onTabChange={(e) => setActiveTab(e.index)}>
                             {/* ------------------------------ COMPOSE ------------------------------ */}
                             <TabPanel header="Compose & Send" leftIcon="pi pi-pencil mr-2">
-                                <div className="promo-grid">
+                                <div ref={splitRef} className={`promo-grid${resizingPanels ? " is-resizing" : ""}`} style={{ "--editor-width": `${editorWidth}%` }}>
                                     {/* Left: editor */}
                                     <div>
+                                        <div className="promo-message-fields">
                                         <div className="promo-field">
                                             <label>Subject line *</label>
                                             <InputText value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Flat 20% off all corrugated boxes this week" style={{ width: "100%" }} />
@@ -573,76 +595,27 @@ function PromotionalEmail() {
                                             <InputText value={previewText} onChange={(e) => setPreviewText(e.target.value)} placeholder="Short snippet shown after the subject in the inbox" style={{ width: "100%" }} />
                                         </div>
 
-                                        <div className="promo-field">
+                                        </div>
+                                        <div className="promo-compose-controls">
+                                        <div className="promo-field promo-layout-control">
                                             <label>Email layout</label>
-                                            <SelectButton value={layoutMode} options={LAYOUT_OPTIONS} onChange={(e) => e.value && setLayoutMode(e.value)} />
-                                            <small>
-                                                {layoutMode === "branded"
-                                                    ? "Prem Packaging header & footer wrap your content. Fill in the blocks below."
-                                                    : "Design the whole email yourself (any brand). Your HTML is sent exactly as written."}
-                                            </small>
-                                        </div>
-
-                                        {layoutMode === "custom" ? (
-                                            <div className="promo-field">
-                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".5rem", flexWrap: "wrap" }}>
-                                                    <label style={{ margin: 0 }}>Email HTML *</label>
-                                                    <Button label="Load starter template" icon="pi pi-file-edit" className="p-button-text p-button-sm" onClick={() => setCustomHtml(STARTER_HTML)} />
-                                                </div>
-                                                <InputTextarea
-                                                    value={customHtml}
-                                                    onChange={(e) => setCustomHtml(e.target.value)}
-                                                    rows={16}
-                                                    placeholder="Paste or write your full email HTML here…"
-                                                    style={{ width: "100%", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", fontSize: "0.82rem" }}
-                                                />
-                                                <small>
-                                                    Tip: put <code>{"{{unsubscribe_url}}"}</code> in a link&apos;s href for the unsubscribe link. If you omit it, a small unsubscribe footer is added automatically.
-                                                </small>
-                                            </div>
-                                        ) : null}
-
-                                        {layoutMode === "branded" ? (
-                                        <>
-                                        <div className="promo-field">
-                                            <label>Heading</label>
-                                            <InputText value={heading} onChange={(e) => setHeading(e.target.value)} placeholder="Big headline inside the email" style={{ width: "100%" }} />
-                                        </div>
-                                        <div className="promo-field">
-                                            <label>Body</label>
-                                            <InputTextarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={8} autoResize placeholder={"Write your message here.\n\nLeave a blank line between paragraphs — or paste your own HTML for a fully custom design."} style={{ width: "100%", fontFamily: bodyIsHtml ? "ui-monospace, SFMono-Regular, Menlo, monospace" : undefined }} />
-                                            <small>
-                                                {bodyIsHtml
-                                                    ? "HTML detected — your markup is rendered exactly as written in the preview."
-                                                    : "Plain text: blank lines start a new paragraph. You can also paste HTML tags for custom designs."}
-                                            </small>
-                                        </div>
-
-                                        <div className="promo-field">
-                                            <label>Hero image (optional)</label>
-                                            <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
-                                                <InputText value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="Paste an image URL, or upload →" style={{ flex: 1, minWidth: 200 }} />
-                                                <input ref={heroInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => handleHeroUpload(e.target.files?.[0])} />
-                                                <Button label="Upload" icon="pi pi-upload" className="p-button-outlined" onClick={() => heroInputRef.current?.click()} disabled={uploadingImage || !canWrite} />
-                                                {imageUrl ? <Button icon="pi pi-times" className="p-button-text p-button-danger" onClick={() => { setImageUrl(""); setImageFileName(""); }} tooltip="Remove image" /> : null}
-                                            </div>
-                                            {uploadingImage ? <ProgressBar value={uploadProgress} style={{ height: 6, marginTop: 8 }} /> : null}
-                                            {imageFileName && !uploadingImage ? <small>{imageFileName}</small> : null}
-                                        </div>
-
-                                        <div className="promo-field" style={{ display: "flex", gap: ".75rem", flexWrap: "wrap" }}>
-                                            <div style={{ flex: 1, minWidth: 160 }}>
-                                                <label>Button label</label>
-                                                <InputText value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="Shop Now" style={{ width: "100%" }} />
-                                            </div>
-                                            <div style={{ flex: 2, minWidth: 200 }}>
-                                                <label>Button link</label>
-                                                <InputText value={ctaUrl} onChange={(e) => setCtaUrl(e.target.value)} placeholder="https://store.prempackaging.com/BestDeals" style={{ width: "100%" }} />
+                                            <div role="group" aria-label="Email layout" title={layoutMode === "branded" ? "Fixed Prem header and footer; edit the body below." : "Build the whole email below."} style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                                                <Button label="Branded template" aria-pressed={layoutMode === "branded"} className={layoutMode === "branded" ? "" : "p-button-outlined"} disabled={uploadingImage || !canWrite || sourceHtml !== null} onClick={() => setLayoutMode("branded")} />
+                                                <Button label="Blank email" aria-pressed={layoutMode === "custom"} className={layoutMode === "custom" ? "" : "p-button-outlined"} disabled={uploadingImage || !canWrite || sourceHtml !== null} onClick={() => setLayoutMode("custom")} />
                                             </div>
                                         </div>
-                                        </>
-                                        ) : null}
-
+                                        <div className="promo-toolbar promo-editor-actions">
+                                            <Button label="Visual editor" aria-pressed={sourceHtml === null} disabled={!canWrite || uploadingImage || sourceHtml === null} className="p-button-outlined" onClick={openVisual} />
+                                            <Button label="HTML code" aria-pressed={sourceHtml !== null} disabled={!canWrite || uploadingImage || sourceHtml !== null} className="p-button-outlined" onClick={openSource} />
+                                            <Button label="Download HTML" icon="pi pi-download" className="p-button-text" onClick={downloadHtml} />
+                                        </div>
+                                        </div>
+                                        {sourceHtml !== null ? <div className="promo-field">
+                                            <label htmlFor="email-source">{layoutMode === "branded" ? "Body HTML (Prem header and footer stay fixed)" : "Complete email HTML"}</label>
+                                            <textarea id="email-source" spellCheck={false} value={sourceHtml} disabled={!canWrite} onChange={e => setSourceHtml(e.target.value)} style={{ width: "100%", minHeight: 480, padding: 14, fontFamily: "monospace", fontSize: 13 }} />
+                                            <small>Use inline CSS and tables for email layouts. Image addresses go in img src; click destinations go in a href. Blank emails can use {"{{unsubscribe_url}}"} for their unsubscribe link. Custom HTML is saved, previewed and sent as edited.</small>
+                                        </div> : <Suspense fallback={<p>Loading email designer...</p>}><EmailDesigner ref={designerRef} html={documentHtml} project={designerProject} revision={designerRevision} onChange={handleDesignChange} canWrite={canWrite} onBusy={setUploadingImage} /></Suspense>}
+                                        <h3 className="promo-section-title">Audience & delivery</h3>
                                         {/* Audience */}
                                         <div className="promo-field">
                                             <label>Send to</label>
@@ -664,6 +637,7 @@ function PromotionalEmail() {
                                             </div>
                                         </div>
 
+                                        <Button label="Save draft" icon="pi pi-save" className="p-button-outlined" loading={savingDraft} disabled={!canWrite || uploadingImage} onClick={saveDraft} />
                                         {/* Test + Send */}
                                         <div className="promo-field">
                                             <label>Send a test to yourself first</label>
@@ -679,12 +653,21 @@ function PromotionalEmail() {
                                             className="p-button-danger"
                                             style={{ width: "100%", marginTop: ".5rem" }}
                                             loading={sending}
-                                            disabled={!canWrite}
+                                            disabled={!canWrite || computing || recipientCount === null || sendingTest || uploadingImage || sending}
                                             onClick={handleSend}
                                         />
                                         {!canWrite ? <small style={{ color: "#b42318" }}>You do not have permission to send promotional emails.</small> : null}
                                     </div>
 
+                                    <button type="button" className="promo-divider" role="separator" aria-label="Resize editor and preview panels" aria-orientation="vertical" aria-valuemin={30} aria-valuemax={75} aria-valuenow={Math.round(editorWidth)} tabIndex={0}
+                                        onPointerDown={resizePanels} onPointerMove={movePanels} onPointerUp={stopPanelResize} onPointerCancel={stopPanelResize} onLostPointerCapture={() => setResizingPanels(false)}
+                                        onDoubleClick={() => setEditorWidth(55)}
+                                        onKeyDown={event => {
+                                            if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                                                event.preventDefault();
+                                                setEditorWidth(value => event.key === "Home" ? 30 : event.key === "End" ? 75 : clampPanel(value + (event.key === "ArrowLeft" ? -2 : 2)));
+                                            }
+                                        }} />
                                     {/* Right: live preview */}
                                     <div>
                                         <div className="promo-preview-wrap">
@@ -693,12 +676,8 @@ function PromotionalEmail() {
                                                 subject={subject}
                                                 previewText={previewText}
                                                 mode={layoutMode}
-                                                html={customHtml}
-                                                heading={heading}
-                                                body={bodyText}
-                                                imageUrl={imageUrl}
-                                                ctaLabel={ctaLabel}
-                                                ctaUrl={ctaUrl}
+                                                html={layoutMode === "custom" ? emailHtml : ""}
+                                                body={layoutMode === "branded" ? emailHtml : ""}
                                             />
                                         </div>
                                     </div>
@@ -744,12 +723,13 @@ function PromotionalEmail() {
                             </TabPanel>
 
                             {/* ------------------------------ HISTORY ------------------------------ */}
-                            <TabPanel header="Sent history" leftIcon="pi pi-history mr-2">
+                            <TabPanel header="Drafts & history" leftIcon="pi pi-history mr-2">
                                 <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: ".5rem" }}>
                                     <Button label="Refresh" icon="pi pi-refresh" className="p-button-text" onClick={fetchCampaigns} />
                                 </div>
                                 <DataTable value={campaigns} loading={campaignsLoading} paginator rows={10} dataKey="_id" emptyMessage="No campaigns sent yet" responsiveLayout="scroll">
                                     <Column field="subject" header="Subject" sortable />
+                                    <Column header="Reuse" body={row => <Button label={row.status === "draft" ? "Open draft" : "Use as template"} className="p-button-text" onClick={() => reuseCampaign(row)} />} />
                                     <Column header="Audience" body={campaignAudienceBody} />
                                     <Column field="status" header="Status" body={campaignStatusBody} sortable />
                                     <Column header="Result" body={campaignResultBody} />

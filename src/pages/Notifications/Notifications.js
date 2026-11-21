@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { TabView, TabPanel } from "primereact/tabview";
 import { DataTable } from "primereact/datatable";
 import { Column } from "primereact/column";
 import { Dialog } from "primereact/dialog";
@@ -15,14 +14,17 @@ import { ProgressBar } from "primereact/progressbar";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import moment from "moment";
+import { Link, useHistory, useLocation } from "react-router-dom";
+import PromotionalEmail from "../PromotionalEmail/PromotionalEmail";
 
 import { handleGetRequest } from "../../services/GetTemplate";
 import { handlePutRequest } from "../../services/PutTemplate";
 import { handlePostRequest } from "../../services/PostTemplate";
 import { productService } from "../../services/productService";
-import { can } from "../../rbac/permissions";
+import { usePermissions } from "../../hooks/usePermissions";
 import { NotificationRequests } from "../Notify/notify";
 import { EmailPreview, PushPreview } from "./NotificationPreview";
+import "./Notifications.css";
 
 const channelSeverity = { email: "info", push: "warning", inapp: "success" };
 
@@ -55,33 +57,6 @@ const CHANNEL_OPTIONS = [
 ];
 
 const NOTIFICATIONS_PAGE_CSS = `
-.notifications-page {
-    align-items: stretch !important;
-    width: 100%;
-}
-.notifications-page-title {
-    width: 100%;
-}
-.notifications-grid {
-    width: 100%;
-    margin-left: 0;
-    margin-right: 0;
-}
-.notifications-grid > .col-12 {
-    padding-left: 0;
-    padding-right: 0;
-}
-.notifications-card {
-    width: 100%;
-    margin-bottom: 0;
-}
-.notifications-card .p-tabview,
-.notifications-card .p-tabview-panels,
-.notifications-card .p-tabview-panel,
-.notifications-card .p-datatable,
-.notifications-card .p-datatable-wrapper {
-    width: 100%;
-}
 .recipient-picker {
     width: 100%;
 }
@@ -157,13 +132,49 @@ const NOTIFICATIONS_PAGE_CSS = `
 }
 `;
 
+const NOTIFICATION_VIEWS = [
+    { key: "history", label: "Sent notifications", icon: "pi pi-history" },
+    { key: "requests", label: "Product requests", icon: "pi pi-inbox" },
+    { key: "templates", label: "Message templates", icon: "pi pi-file" },
+];
+const EMAIL_VIEW = { key: "email", label: "Email campaigns", icon: "pi pi-envelope" };
+const COMPOSE_VIEW = { key: "send", label: "New notification" };
+
 // Best-effort pick of a product's primary image across possible shapes.
 const productImage = (p) =>
     p?.image?.[0]?.url || p?.images?.[0]?.url || p?.image?.[0] || p?.images?.[0] || (typeof p?.image === "string" ? p.image : "") || "";
 
 function Notifications() {
     const dispatch = useDispatch();
+    const { can } = usePermissions();
+    const canRead = can("notification:read");
     const canWrite = can("notification:write");
+    const canReadMarketing = can("marketing:read") || can("marketing:write");
+    const history = useHistory();
+    const location = useLocation();
+    const requestedTab = new URLSearchParams(location.search).get("tab");
+    const navigation = [
+        ...NOTIFICATION_VIEWS.filter(({ key }) => canRead || key === "requests"),
+        ...(canReadMarketing ? [EMAIL_VIEW] : []),
+    ];
+    const defaultView = location.pathname === "/notify"
+        ? "requests"
+        : canRead ? "history" : canReadMarketing ? "email" : "requests";
+    const activeView = [
+        ...navigation,
+        ...(canWrite ? [COMPOSE_VIEW] : []),
+    ].find(({ key }) => key === requestedTab)
+        || navigation.find(({ key }) => key === defaultView);
+    const view = activeView.key;
+    const [emailOpened, setEmailOpened] = useState(view === "email");
+    useEffect(() => {
+        if (view === "email") setEmailOpened(true);
+    }, [view]);
+    const viewLocation = (key) => {
+        const params = new URLSearchParams(location.search);
+        params.set("tab", key);
+        return { pathname: "/notifications", search: `?${params.toString()}` };
+    };
 
     /* ----------------------------- Templates ----------------------------- */
     const [templates, setTemplates] = useState([]);
@@ -184,8 +195,8 @@ function Notifications() {
     }, []);
 
     useEffect(() => {
-        fetchTemplates();
-    }, [fetchTemplates]);
+        if (view === "templates") fetchTemplates();
+    }, [view, fetchTemplates]);
 
     const saveTemplate = async () => {
         if (!editing) return;
@@ -453,7 +464,9 @@ function Notifications() {
             if (res && res !== "error" && res?.success) {
                 toast.success(res.message || "Notification sent");
                 resetSendForm();
-                fetchCampaigns();
+                if (new URLSearchParams(history.location.search).get("tab") === "send") {
+                    history.replace(viewLocation(canRead ? "history" : "requests"));
+                }
             }
         } finally {
             setSending(false);
@@ -477,57 +490,76 @@ function Notifications() {
     }, []);
 
     useEffect(() => {
-        fetchCampaigns();
-    }, [fetchCampaigns]);
+        if (view === "history") fetchCampaigns();
+    }, [view, fetchCampaigns]);
 
     const dateTemplate = (row) => moment(row.createdAt).format("DD-MM-YY hh:mm a");
 
     return (
-        <div className="Page__Header notifications-page" style={{ display: "flex", flexDirection: "column" }}>
+        <div className="notifications-page">
             <style>{NOTIFICATIONS_PAGE_CSS}</style>
-            <div className="notifications-page-title">
-                <h2>Notifications</h2>
-                {!canWrite && <p style={{ color: "#94a3b8" }}>You have read-only access to notifications.</p>}
-            </div>
+            <header className="notifications-page-header">
+                <h2>Notifications &amp; Email</h2>
+                {canWrite && view !== "send" && view !== "email" && (
+                    <Link to={viewLocation("send")} className="p-button p-component notification-compose-link">
+                        <i className="pi pi-plus" aria-hidden="true" />
+                        New notification
+                    </Link>
+                )}
+            </header>
 
-            <div className="grid notifications-grid">
-                <div className="col-12">
-                    <div className="card notifications-card">
-                        <TabView>
-                            {/* ---------- Notify requests ---------- */}
-                            <TabPanel header="Notify Requests">
-                                <p style={{ color: "#64748b", marginBottom: 12 }}>
-                                    Product notification requests submitted by customers from the storefront.
-                                </p>
-                                <NotificationRequests embedded />
-                            </TabPanel>
+            <div className="notification-workspace">
+                <nav className="notification-navigation" aria-label="Notifications and email">
+                    {navigation.map(({ key, label, icon }) => (
+                        <Link
+                            key={key}
+                            to={viewLocation(key)}
+                            aria-current={view === key ? "page" : undefined}
+                        >
+                            <i className={icon} aria-hidden="true" />
+                            <span>{label}</span>
+                        </Link>
+                    ))}
+                </nav>
 
-                            {/* ---------- Templates ---------- */}
-                            <TabPanel header="Templates">
-                                <p style={{ color: "#64748b", marginBottom: 12 }}>
-                                    Edit the wording of every email, push and in-app notification. Use the{" "}
-                                    <code>{`{{placeholder}}`}</code> variables listed in each template.
-                                </p>
-                                <DataTable
-                                    value={templates}
-                                    loading={loadingTemplates}
-                                    paginator
-                                    rows={10}
-                                    responsiveLayout="scroll"
-                                    emptyMessage="No templates found."
-                                >
-                                    <Column field="name" header="Name" sortable />
-                                    <Column field="channel" header="Channel" body={channelTemplate} sortable />
-                                    <Column field="key" header="Key" />
-                                    <Column field="isActive" header="Status" body={activeTemplate} />
-                                    <Column header="Actions" body={editButton} style={{ width: 90 }} />
-                                </DataTable>
-                            </TabPanel>
+                <section className="notification-content" aria-labelledby="notification-view-title">
+                    <div className="notification-view-header">
+                        <h3 id="notification-view-title">{activeView.label}</h3>
+                        {view === "history" && (
+                            <Button label="Refresh" icon="pi pi-refresh" className="p-button-text" onClick={fetchCampaigns} disabled={loadingCampaigns} />
+                        )}
+                    </div>
 
-                            {/* ---------- Send ---------- */}
-                            <TabPanel header="Send">
-                              <div className="grid">
-                                <div className="col-12 md:col-7">
+                    {view === "requests" && (
+                        <>
+                            <p className="notification-view-description">Customers who asked to be notified about a product on the storefront.</p>
+                            <NotificationRequests embedded />
+                        </>
+                    )}
+
+                    {view === "templates" && (
+                        <>
+                            <p className="notification-view-description">Manage the wording of automatic email, push and in-app messages.</p>
+                            <DataTable
+                                value={templates}
+                                loading={loadingTemplates}
+                                paginator
+                                rows={10}
+                                responsiveLayout="scroll"
+                                emptyMessage="No templates found."
+                            >
+                                <Column field="name" header="Name" sortable />
+                                <Column field="channel" header="Channel" body={channelTemplate} sortable />
+                                <Column field="key" header="Key" />
+                                <Column field="isActive" header="Status" body={activeTemplate} />
+                                {canWrite && <Column header="Actions" body={editButton} style={{ width: 90 }} />}
+                            </DataTable>
+                        </>
+                    )}
+
+                    {view === "send" && (
+                        <div className="notification-composer">
+                            <div className="notification-compose-fields">
                                 <div className="grid">
                                     <div className="col-12 md:col-6">
                                         <label className="block mb-2">Audience</label>
@@ -581,12 +613,12 @@ function Notifications() {
                                         </div>
                                     )}
                                     <div className="col-12">
-                                        <label className="block mb-2">Title</label>
-                                        <InputText value={title} onChange={(e) => setTitle(e.target.value)} className="w-full" disabled={!canWrite} />
+                                        <label htmlFor="notification-title" className="block mb-2">Title</label>
+                                        <InputText id="notification-title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full" disabled={!canWrite} />
                                     </div>
                                     <div className="col-12">
-                                        <label className="block mb-2">Message</label>
-                                        <InputTextarea value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} className="w-full" disabled={!canWrite} />
+                                        <label htmlFor="notification-message" className="block mb-2">Message</label>
+                                        <InputTextarea id="notification-message" value={bodyText} onChange={(e) => setBodyText(e.target.value)} rows={4} className="w-full" disabled={!canWrite} />
                                     </div>
                                     <div className="col-12 md:col-6">
                                         <label className="block mb-2">Image (optional)</label>
@@ -706,49 +738,52 @@ function Notifications() {
                                             In-app/push is always delivered. Email is sent to each recipient's inbox when enabled.
                                         </small>
                                     </div>
-                                    <div className="col-12">
+                                    <div className="col-12 notification-compose-actions">
+                                        <Link to={viewLocation(canRead ? "history" : "requests")} className="p-button p-component p-button-text">
+                                            {canRead ? "Back to sent notifications" : "Back to product requests"}
+                                        </Link>
                                         <Button label="Send Notification" icon="pi pi-send" loading={sending} disabled={!canWrite || uploadingImage} onClick={sendNotification} />
                                     </div>
                                 </div>
-                                </div>
-                                <div className="col-12 md:col-5">
-                                    <label className="block mb-2">Preview</label>
-                                    <PushPreview title={title} body={bodyText} image={imageUrl} />
-                                </div>
-                              </div>
-                            </TabPanel>
+                            </div>
+                            <div className="notification-compose-preview">
+                                <h4>Push preview</h4>
+                                <PushPreview title={title} body={bodyText} image={imageUrl} />
+                            </div>
+                        </div>
+                    )}
 
-                            {/* ---------- History ---------- */}
-                            <TabPanel header="History">
-                                <div style={{ marginBottom: 10 }}>
-                                    <Button label="Refresh" icon="pi pi-refresh" className="p-button-text" onClick={fetchCampaigns} />
-                                </div>
-                                <DataTable
-                                    value={campaigns}
-                                    loading={loadingCampaigns}
-                                    paginator
-                                    rows={10}
-                                    responsiveLayout="scroll"
-                                    emptyMessage="No notifications sent yet."
-                                >
-                                    <Column field="title" header="Title" />
-                                    <Column field="audience" header="Audience" />
-                                    <Column field="recipientCount" header="Recipients" />
-                                    <Column field="pushSent" header="Push Sent" />
-                                    <Column field="emailSent" header="Email Sent" />
-                                    <Column field="createdByName" header="Sent By" />
-                                    <Column field="createdAt" header="Sent At" body={dateTemplate} />
-                                </DataTable>
-                            </TabPanel>
-                        </TabView>
-                    </div>
-                </div>
+                    {view === "history" && (
+                        <DataTable
+                            value={campaigns}
+                            loading={loadingCampaigns}
+                            paginator
+                            rows={10}
+                            responsiveLayout="scroll"
+                            emptyMessage="No notifications sent yet."
+                        >
+                            <Column field="title" header="Title" />
+                            <Column field="audience" header="Audience" />
+                            <Column field="recipientCount" header="Recipients" />
+                            <Column field="pushSent" header="Push Sent" />
+                            <Column field="emailSent" header="Email Sent" />
+                            <Column field="createdByName" header="Sent By" />
+                            <Column field="createdAt" header="Sent At" body={dateTemplate} />
+                        </DataTable>
+                    )}
+
+                    {canReadMarketing && (emailOpened || view === "email") && (
+                        <div className="notification-email" hidden={view !== "email"}>
+                            <PromotionalEmail embedded />
+                        </div>
+                    )}
+                </section>
             </div>
 
             {/* ---------- Edit template dialog ---------- */}
             <Dialog
                 header={editing ? `Edit: ${editing.name}` : ""}
-                visible={!!editing}
+                visible={view === "templates" && canWrite && !!editing}
                 style={{ width: "min(720px, 95vw)" }}
                 onHide={() => setEditing(null)}
             >

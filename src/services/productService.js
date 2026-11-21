@@ -87,8 +87,9 @@ export const productService = {
         return response.data;
     },
 
-    async uploadImage(file, onProgress) {
+    async uploadImage(file, onProgress, { purpose } = {}) {
         const formData = new FormData();
+        if (purpose) formData.append("purpose", purpose);
         formData.append("image", file);
         
         const response = await apiClient.post(`${DEV}/uploadImage`, formData, {

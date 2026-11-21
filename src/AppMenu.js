@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { NavLink } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { CSSTransition } from "react-transition-group";
 import classNames from "classnames";
 import { Ripple } from "primereact/ripple";
@@ -7,6 +7,15 @@ import { Badge } from "primereact/badge";
 
 const AppSubmenu = (props) => {
     const [activeIndex, setActiveIndex] = useState(null);
+    const { pathname } = useLocation();
+
+    useEffect(() => {
+        const containsRoute = (item) => item.to
+            ? pathname === item.to || (item.to !== "/" && pathname.startsWith(`${item.to}/`))
+            : item.items?.some(containsRoute);
+        const index = props.items?.findIndex(item => item.items?.some(containsRoute));
+        setActiveIndex(index >= 0 ? index : null);
+    }, [pathname, props.items]);
 
     const onMenuItemClick = (event, item, index) => {
         //avoid processing disabled items
@@ -64,7 +73,7 @@ const AppSubmenu = (props) => {
             );
         } else {
             return (
-                <a tabIndex="0" aria-label={item.label} onKeyDown={onKeyDown} role="menuitem" href={item.url} className="p-ripple" onClick={(e) => onMenuItemClick(e, item, i)} target={item.target}>
+                <a tabIndex="0" aria-label={item.label} aria-expanded={item.items ? activeIndex === i : undefined} aria-haspopup={item.items ? "menu" : undefined} onKeyDown={onKeyDown} role="menuitem" href={item.url} className="p-ripple" onClick={(e) => onMenuItemClick(e, item, i)} target={item.target}>
                     {content}
                 </a>
             );

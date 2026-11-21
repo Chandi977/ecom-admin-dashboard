@@ -1,0 +1,266 @@
+/* Generated using AppDeploy UI skill */
+.crm-toolbar-host {
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.crm-toolbar {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+}
+
+.crm-toolbar__filters,
+.crm-toolbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.crm-toolbar__filters {
+    flex: 1 1 660px;
+    min-width: 0;
+}
+
+.crm-toolbar__actions {
+    flex: 0 0 auto;
+    margin-left: auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.crm-toolbar__view {
+    flex: 0 0 auto;
+}
+
+.crm-toolbar__search {
+    flex: 1 1 230px;
+    min-width: 200px;
+    max-width: 330px;
+}
+
+.crm-toolbar__search .p-inputtext {
+    width: 100%;
+}
+
+.crm-toolbar__filter {
+    flex: 0 0 155px;
+    width: 155px;
+}
+
+.crm-toolbar__actions .p-button {
+    white-space: nowrap;
+}
+
+.crm-guidance {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-left: 3px solid #8b5cf6;
+    border-radius: 0 8px 8px 0;
+    background: #f8f7ff;
+    color: #686678;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.crm-guidance .pi {
+    margin-top: 3px;
+    color: #7c3aed;
+}
+
+.crm-guidance p {
+    margin: 0;
+}
+
+.crm-page-header {
+    gap: 24px;
+    align-items: flex-start;
+}
+
+.crm-page-header > :first-child {
+    flex: 0 0 auto;
+}
+
+.crm-page-header .crm-toolbar {
+    flex: 1 1 760px;
+}
+
+.crm-board {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    padding: 4px 2px 12px;
+    align-items: flex-start;
+}
+
+.crm-col {
+    flex: 0 0 300px;
+    display: flex;
+    flex-direction: column;
+    max-height: 74vh;
+    border: 1px solid #eceef3;
+    border-radius: 14px;
+    background: #f7f8fb;
+}
+
+.crm-col-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #eceef3;
+}
+
+.crm-col-dot {
+    width: 10px;
+    height: 10px;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.crm-col-title {
+    color: #1f2937;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.crm-col-count {
+    margin-left: auto;
+    padding: 1px 9px;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    background: #fff;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.crm-col-body {
+    display: flex;
+    min-height: 90px;
+    padding: 12px;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.crm-card {
+    padding: 12px 14px;
+    border: 1px solid #ecedf1;
+    border-left: 3px solid var(--accent, #cbd5e1);
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.crm-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(17, 24, 39, 0.1);
+}
+
+.crm-card-name {
+    color: #111827;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.crm-card-line {
+    margin-top: 3px;
+    color: #6b7280;
+    font-size: 12.5px;
+    word-break: break-word;
+}
+
+.crm-card-msg {
+    margin-top: 8px;
+    color: #4b5563;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+}
+
+.crm-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    color: #9ca3af;
+    font-size: 11px;
+}
+
+.crm-chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.crm-col-empty {
+    padding: 18px 6px;
+    color: #b6bcc7;
+    font-size: 12.5px;
+    text-align: center;
+}
+
+@media (max-width: 1180px) {
+    .crm-toolbar__filters {
+        flex-basis: 100%;
+    }
+
+    .crm-toolbar__actions {
+        width: 100%;
+    }
+
+    .crm-toolbar__search {
+        max-width: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .crm-toolbar__filters {
+        flex-wrap: wrap;
+    }
+
+    .crm-toolbar__search {
+        flex: 1 1 calc(100% - 110px);
+    }
+
+    .crm-toolbar__filter {
+        flex: 1 1 calc(50% - 4px);
+        width: auto;
+    }
+
+    .crm-toolbar__actions .p-button {
+        flex: 1 1 132px;
+        justify-content: center;
+    }
+
+    .crm-page-header {
+        flex-wrap: wrap;
+    }
+
+    .crm-page-header .crm-toolbar {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 460px) {
+    .crm-toolbar__search,
+    .crm-toolbar__filter {
+        flex-basis: 100%;
+        min-width: 100%;
+    }
+
+    .crm-toolbar__actions .p-button {
+        flex-basis: 100%;
+    }
+}

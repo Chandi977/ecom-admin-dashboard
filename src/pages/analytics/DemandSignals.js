@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BreadCrumb } from "primereact/breadcrumb";
 import { DataTable } from "primereact/datatable";
 import { Column } from "primereact/column";
@@ -16,15 +16,34 @@ export default function DemandSignals() {
     const home = { icon: "pi pi-home", url: "/" };
     const breadItems = [{ label: "Demand Signals" }];
     const [days, setDays] = useState(30);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+    const requestVersion = useRef(0);
     const [data, setData] = useState({ topSearches: [], zeroResultSearches: [], topViewedProducts: [], trendingCategories: [] });
 
     const load = useCallback(async () => {
-        const res = await handleGetRequest("/demand/signals", { days });
-        if (res?.data) setData(res.data);
+        const version = ++requestVersion.current;
+        setLoading(true);
+        setError("");
+        try {
+            const res = await handleGetRequest("/demand/signals", { days });
+            if (version !== requestVersion.current) return;
+            if (res?.success && res?.data) setData(res.data);
+            else setError("Could not load demand signals. Please retry.");
+        } catch {
+            if (version === requestVersion.current) setError("Could not load demand signals. Please retry.");
+        } finally {
+            if (version === requestVersion.current) setLoading(false);
+        }
     }, [days]);
 
     useEffect(() => {
         load();
+        window.addEventListener("focus", load);
+        return () => {
+            requestVersion.current++;
+            window.removeEventListener("focus", load);
+        };
     }, [load]);
 
     return (
@@ -35,9 +54,14 @@ export default function DemandSignals() {
                     <BreadCrumb model={breadItems} home={home} />
                 </div>
                 <div className="Top__Btn">
+                    <button type="button" className="p-button p-component" onClick={load} disabled={loading} style={{ marginRight: "12px" }}>
+                        {loading ? "Loading…" : "Refresh"}
+                    </button>
                     <Dropdown value={days} options={WINDOW_OPTIONS} onChange={(e) => setDays(e.value)} style={{ minWidth: "160px" }} />
                 </div>
             </div>
+
+            {error && <p role="alert">{error}</p>}
 
             <p style={{ color: "#888", marginTop: "12px", marginBottom: "16px" }}>
                 What customers are looking for. Use zero-result searches and most-viewed products to decide what to stock or feature.

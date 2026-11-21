@@ -15,6 +15,7 @@ import { handlePatchRequest } from "../../services/PatchTemplate";
 import { can } from "../../rbac/permissions";
 import LeadsImport from "./LeadsImport";
 import LeadCreate from "./LeadCreate";
+import "./LeadsCRM.scss";
 
 const STATUS_OPTIONS = [
     { label: "New", value: "new" },
@@ -44,24 +45,6 @@ const VIEW_OPTIONS = [
 const CSV_COLUMNS = ["name", "email", "phone", "source", "company", "productCategory", "moq", "message", "status", "assignedTo", "disposition", "emailVerified", "notes", "createdAt"];
 
 const truncate = (text, len) => (text && text.length > len ? `${text.slice(0, len)}…` : text);
-
-const BOARD_CSS = `
-.crm-board { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 12px; align-items: flex-start; }
-.crm-col { flex: 0 0 300px; background: #f7f8fb; border: 1px solid #eceef3; border-radius: 14px; display: flex; flex-direction: column; max-height: 74vh; }
-.crm-col-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid #eceef3; }
-.crm-col-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.crm-col-title { font-weight: 700; color: #1f2937; font-size: 14px; }
-.crm-col-count { margin-left: auto; background: #fff; border: 1px solid #e5e7eb; color: #6b7280; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; }
-.crm-col-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-height: 90px; }
-.crm-card { background: #fff; border: 1px solid #ecedf1; border-left: 3px solid var(--accent, #cbd5e1); border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: box-shadow .15s ease, transform .15s ease; }
-.crm-card:hover { box-shadow: 0 8px 20px rgba(17, 24, 39, .10); transform: translateY(-2px); }
-.crm-card-name { font-weight: 700; color: #111827; font-size: 14.5px; }
-.crm-card-line { font-size: 12.5px; color: #6b7280; margin-top: 3px; word-break: break-word; }
-.crm-card-msg { font-size: 12.5px; color: #4b5563; margin-top: 8px; white-space: pre-wrap; }
-.crm-card-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: #9ca3af; }
-.crm-chip { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: .2px; }
-.crm-col-empty { text-align: center; color: #b6bcc7; font-size: 12.5px; padding: 18px 6px; }
-`;
 
 function StatCard({ label, value, color }) {
     return (
@@ -116,10 +99,10 @@ function LeadCard({ lead, onOpen, onQuickStatus, saving, canWrite }) {
     );
 }
 
-export default function LeadsCRM() {
+export default function LeadsCRM({ embedded = false }) {
     const history = useHistory();
     const home = { icon: "pi pi-home", url: "/" };
-    const breadItems = [{ label: "Leads CRM" }];
+    const breadItems = [{ label: "Enquiries & Leads" }];
 
     const [leads, setLeads] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -246,34 +229,53 @@ export default function LeadsCRM() {
         </div>
     );
 
+    const toolbar = (
+        <div className="crm-toolbar" role="toolbar" aria-label="Lead filters and actions">
+            <div className="crm-toolbar__filters">
+                <SelectButton
+                    className="crm-toolbar__view"
+                    value={view}
+                    options={VIEW_OPTIONS}
+                    onChange={(e) => e.value && setView(e.value)}
+                    itemTemplate={(opt) => <i className={opt.icon} title={`${opt.label} view`} />}
+                />
+                <span className="p-input-icon-left crm-toolbar__search">
+                    <i className="pi pi-search" />
+                    <InputText value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads..." aria-label="Search leads" />
+                </span>
+                <Dropdown className="crm-toolbar__filter" value={statusFilter} options={STATUS_OPTIONS} onChange={(e) => setStatusFilter(e.value)} placeholder="All statuses" showClear aria-label="Filter by status" />
+                <Dropdown className="crm-toolbar__filter" value={sourceFilter} options={sourceOptions} onChange={(e) => setSourceFilter(e.value)} placeholder="All sources" showClear aria-label="Filter by source" />
+            </div>
+            <div className="crm-toolbar__actions">
+                {canWrite && <Button icon="pi pi-plus" label="New Lead" onClick={() => setCreateOpen(true)} />}
+                {canWrite && <Button icon="pi pi-upload" label="Import CSV" className="p-button-outlined p-button-help" onClick={() => setImportOpen(true)} />}
+                <Button icon="pi pi-download" label="Export" className="p-button-outlined" onClick={exportCSV} />
+                <Button icon="pi pi-refresh" label="Refresh" className="p-button-outlined" onClick={load} loading={loading} />
+            </div>
+        </div>
+    );
+
     return (
         <>
-            <style>{BOARD_CSS}</style>
+            {embedded ? (
+                <div className="crm-toolbar-host">{toolbar}</div>
+            ) : (
+                <div className="Page__Header crm-page-header">
+                    <div>
+                        <h2>Enquiries &amp; Leads</h2>
+                        <BreadCrumb model={breadItems} home={home} />
+                    </div>
+                    {toolbar}
+                </div>
+            )}
 
-            <div className="Page__Header">
-                <div>
-                    <h2>Leads CRM</h2>
-                    <BreadCrumb model={breadItems} home={home} />
-                </div>
-                <div className="Top__Btn" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                    <SelectButton value={view} options={VIEW_OPTIONS} onChange={(e) => e.value && setView(e.value)} itemTemplate={(opt) => <i className={opt.icon} title={opt.label} />} />
-                    <span className="p-input-icon-left">
-                        <i className="pi pi-search" />
-                        <InputText value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search leads..." />
-                    </span>
-                    <Dropdown value={statusFilter} options={STATUS_OPTIONS} onChange={(e) => setStatusFilter(e.value)} placeholder="All statuses" showClear style={{ minWidth: 150 }} />
-                    <Dropdown value={sourceFilter} options={sourceOptions} onChange={(e) => setSourceFilter(e.value)} placeholder="All sources" showClear style={{ minWidth: 150 }} />
-                    {canWrite && <Button icon="pi pi-plus" label="New Lead" onClick={() => setCreateOpen(true)} />}
-                    {canWrite && <Button icon="pi pi-upload" label="Import CSV" className="p-button-outlined p-button-help" onClick={() => setImportOpen(true)} />}
-                    <Button icon="pi pi-download" label="Export" className="p-button-outlined" onClick={exportCSV} />
-                    <Button icon="pi pi-refresh" label="Refresh" onClick={load} loading={loading} />
-                </div>
+            <div className="crm-guidance">
+                <i className="pi pi-info-circle" aria-hidden="true" />
+                <p>
+                    Website enquiries and custom-packaging requests land in this single pipeline. Use the source filter to
+                    separate them, or open a lead to log calls, add follow-ups and notes.
+                </p>
             </div>
-
-            <p style={{ color: "#888", marginTop: "12px", marginBottom: "16px" }}>
-                Every enquiry from the website contact and custom-packaging forms lands here. Click a lead to open its
-                workspace — log calls, add follow-ups and notes. Use the status dropdown to move it through the pipeline.
-            </p>
             {!canWrite && (
                 <p style={{ color: "#94a3b8", marginTop: "-8px", marginBottom: "16px" }}>
                     You have read-only access to leads — pipeline changes are disabled.

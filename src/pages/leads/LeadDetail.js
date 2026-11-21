@@ -191,7 +191,7 @@ export default function LeadDetail() {
         }
     };
 
-    const breadItems = [{ label: "Leads CRM", command: () => history.push("/leads") }, { label: lead?.name || "Lead" }];
+    const breadItems = [{ label: "Enquiries & Leads", command: () => history.push("/leads") }, { label: lead?.name || "Lead" }];
 
     if (loading) {
         return (

@@ -1,0 +1,131 @@
+.notifications-page {
+    --notification-border: var(--surface-border, #e2e8f0);
+    --notification-muted: var(--text-color-secondary, #64748b);
+    width: 100%;
+}
+
+.notifications-page-header,
+.notification-view-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.notifications-page-header h2,
+.notification-view-header h3 {
+    margin: 0;
+}
+
+.notification-compose-link {
+    gap: 0.5rem;
+}
+
+.notification-workspace {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+}
+
+.notification-navigation,
+.notification-content {
+    background: var(--surface-card, #fff);
+    border: 1px solid var(--notification-border);
+    border-radius: 0.75rem;
+}
+
+.notification-navigation {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.5rem;
+}
+
+.notification-navigation a {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.45rem;
+    color: var(--text-color, #1e293b);
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.notification-navigation a:hover {
+    background: var(--surface-hover, #f1f5f9);
+}
+
+.notification-navigation a[aria-current="page"] {
+    background: var(--highlight-bg, #eef2ff);
+    color: var(--highlight-text-color, #3730a3);
+    box-shadow: inset 3px 0 var(--primary-color, #6366f1);
+    font-weight: 600;
+}
+
+.notification-navigation a:focus-visible,
+.notification-compose-link:focus-visible,
+.notification-compose-actions a:focus-visible {
+    outline: 2px solid var(--primary-color, #6366f1);
+    outline-offset: 2px;
+}
+
+.notification-content {
+    min-width: 0;
+    padding: clamp(0.875rem, 2vw, 1.5rem);
+    container-type: inline-size;
+}
+
+.notification-view-description {
+    margin: 0 0 1rem;
+    color: var(--notification-muted);
+}
+
+.notification-content .p-datatable-wrapper {
+    overflow-x: auto;
+}
+
+.notification-composer {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.notification-compose-fields,
+.notification-compose-preview {
+    min-width: 0;
+}
+
+.notification-compose-preview h4 {
+    margin: 0 0 0.75rem;
+}
+
+.notification-compose-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.notification-email .promo-page > .grid > .col-12 > .card {
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+@container (min-width: 50rem) {
+    .notification-composer {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+}
+
+@media (max-width: 75rem) {
+    .notification-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .notification-navigation {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
+}

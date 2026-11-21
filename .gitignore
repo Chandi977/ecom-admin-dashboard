@@ -31,3 +31,7 @@ pages.css
 
 # Secrets — keep AWS credentials out of the repo (use config.example.js as a template)
 src/assets/data/config.js
+
+# Browser test artifacts
+/test-results
+/playwright-report
