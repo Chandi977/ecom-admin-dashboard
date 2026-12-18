@@ -15,6 +15,7 @@ import ProductPasteImportDialog from "./components/ProductPasteImportDialog";
 import { PRODUCT_SORT_OPTIONS, sortProducts } from "../../utils/productSorting";
 import { getProductImageUrl, recoverProductImage } from "../../utils/productImageUrl";
 import { can, isSeoOnlyRole } from "../../rbac/permissions";
+import { getComboContentFields, isComboPackCategory } from "../../utils/comboPacks";
 
 const ITEMS_PER_PAGE = 10;
 const CATEGORY_SECTION_ORDER = ["main", "rollabel", "packpro"];
@@ -52,7 +53,7 @@ export const ProductList = () => {
     const [sortBy, setSortBy] = useState("");
     const [selectedCategoryId, setSelectedCategoryId] = useState("");
     const [selectedSubCategoryId, setSelectedSubCategoryId] = useState("");
-    const [viewMode, setViewMode] = useState("table");
+    const [viewMode, setViewMode] = useState("excel");
     const [importOpen, setImportOpen] = useState(false);
 
     const [filters, setFilters] = useState({
@@ -185,7 +186,6 @@ export const ProductList = () => {
     const products = data?.data || [];
     const sortedProducts = useMemo(() => sortProducts(products, sortBy), [products, sortBy]);
     const totalRecords = data?.meta?.total ?? data?.data?.length ?? 0;
-
     const handleFilterChange = useCallback((value, name) => {
         setFilters((prev) => ({ ...prev, [name]: value }));
         setFirst(0);
@@ -289,7 +289,11 @@ export const ProductList = () => {
     };
 
     const stockTemplate = (rowData) => {
-        const stock = rowData?.inventory?.availableStock ?? 0;
+        const tiers = rowData?.priceList || rowData?.pricing?.priceList || [];
+        const stock = tiers.reduce(
+            (sum, tier) => sum + (Number(tier?.stock_quantity ?? tier?.stockQuantity) || 0),
+            0,
+        );
         const isLow = stock <= (rowData?.inventory?.minimumStock ?? 10);
         return (
             <span style={{ fontWeight: 600, color: isLow ? "#ef4444" : "#22c55e" }}>
@@ -315,6 +319,17 @@ export const ProductList = () => {
         const subCatName = typeof subCat === "object" ? subCat?.name : subCat;
         return <span>{subCatName || "--"}</span>;
     };
+
+    const nameTemplate = (rowData) => (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "0.3rem" }}>
+            <span>{rowData?.name || "--"}</span>
+            {isComboPackCategory(rowData?.category) && (
+                <span style={{ padding: "0.2rem 0.45rem", background: "#182c5a", color: "#fff", borderRadius: "4px", fontSize: "0.7rem", fontWeight: 600 }}>
+                    Combo Pack · {getComboContentFields(rowData).filter((field) => field.visible !== false).length} items
+                </span>
+            )}
+        </div>
+    );
 
     const badgeTemplate = (value, activeColor) => {
         return (
@@ -708,8 +723,8 @@ export const ProductList = () => {
                             <Column selectionMode="multiple" style={{ width: "3em" }} />
                             <Column header="Img" body={thumbnailTemplate} style={{ width: "70px" }} />
                             <Column field="product_id" header="SKU/ID" sortable style={{ fontWeight: 600 }} />
-                            <Column field="name" header="Name" sortable style={{ textTransform: "capitalize" }} />
-                            <Column field="model" header="Model" />
+                            <Column field="name" header="Name" body={nameTemplate} sortable style={{ textTransform: "capitalize" }} />
+                            <Column field="model" header="Model" body={(row) => row.model || "--"} />
                             <Column header="Brand" body={brandTemplate} />
                             <Column header="Category" body={categoryTemplate} />
                             <Column header="Sub-Category" body={subCategoryTemplate} />

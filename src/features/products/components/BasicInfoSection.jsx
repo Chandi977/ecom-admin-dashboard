@@ -178,7 +178,6 @@ export const BasicInfoSection = ({ readOnly = false }) => {
                 optionValue="_id"
                 placeholder="Select Brand"
                 loading={loadingBrands}
-                required
                 disabled={readOnly}
             />
 
@@ -273,35 +272,39 @@ export const BasicInfoSection = ({ readOnly = false }) => {
                 />
             ))}
 
-            <FormCheckbox
-                name="top_product"
-                label="Featured Top Product"
-                description="Show this product in top merchandising grids"
-                disabled={readOnly}
-            />
+            <>
+                <FormCheckbox
+                    name="top_product"
+                    label="Featured Top Product"
+                    description="Show this product in top merchandising grids"
+                    disabled={readOnly}
+                />
 
-            <FormCheckbox
-                name="deal_product"
-                label="Deal of the Day"
-                description="Mark this product as a special deal item"
-                disabled={readOnly}
-            />
+                <FormCheckbox
+                    name="deal_product"
+                    label="Deal of the Day"
+                    description="Mark this product as a special deal item"
+                    disabled={readOnly}
+                />
+            </>
 
-            <FormInputTextArea
-                name="aboutItem"
-                label="About Item / Highlights"
-                placeholder="Bullet points or short key highlights about the item"
-                rows={2}
-                disabled={readOnly}
-            />
+            <>
+                <FormInputTextArea
+                    name="aboutItem"
+                    label="About Item / Highlights"
+                    placeholder="Bullet points or short key highlights about the item"
+                    rows={2}
+                    disabled={readOnly}
+                />
 
-            <FormInputTextArea
-                name="usage"
-                label="Usage & Care Instructions"
-                placeholder="e.g. Recommended for dry items, store in a cool place"
-                rows={2}
-                disabled={readOnly}
-            />
+                <FormInputTextArea
+                    name="usage"
+                    label="Usage & Care Instructions"
+                    placeholder="e.g. Recommended for dry items, store in a cool place"
+                    rows={2}
+                    disabled={readOnly}
+                />
+            </>
 
             <div className="p-field col-12" style={{ marginBottom: "1.5rem" }}>
                 <label className="Label__Text" style={{ display: "block", marginBottom: "0.5rem", fontWeight: 500 }}>

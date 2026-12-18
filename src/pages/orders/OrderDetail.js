@@ -172,6 +172,7 @@ function OrderDetail() {
         .items th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:#334155;text-align:left}
         .items td.right{text-align:right}
 
+
         .row-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
         input[type="text"]{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;color:#334155;width:170px}
         .btn{border-radius:8px;padding:8px 12px;background:#2563eb;color:#fff;font-weight:700;border:none;cursor:pointer}
@@ -255,7 +256,6 @@ function OrderDetail() {
                                     <tr key={i}>
                                         <td>{item?.product?.name ? " " + item?.product?.name : ""}</td>
                                         <td>{item?.product?.model || "-"}</td>
-                                        {/* <td>{item?.product?.packSize || "-"}</td> */}
                                         <td>{item?.quantity}</td>
                                         <td>₹{item?.price}</td>
                                     </tr>

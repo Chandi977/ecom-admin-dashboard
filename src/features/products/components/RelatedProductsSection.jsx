@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useFormContext, Controller } from "react-hook-form";
 import { MultiSelect } from "primereact/multiselect";
 import { useAllProducts } from "../../../hooks/useProductQuery";
+import { DEV } from "../../../services/constants";
 
 // Editors for the product's cross-sell links (buyItWith) and related/similar
 // products. Both persist through the standard update payload
@@ -36,7 +37,7 @@ export const RelatedProductsSection = () => {
         const imgUrl = thumbnailKey
             ? (thumbnailKey.startsWith("http")
                 ? thumbnailKey
-                : `${import.meta.env.VITE_API_URL || "https://server.prempackaging.com/premind/api"}/getImage?image=${thumbnailKey}`)
+                : `${DEV}/getImage?image=${encodeURIComponent(thumbnailKey)}`)
             : null;
 
         return (

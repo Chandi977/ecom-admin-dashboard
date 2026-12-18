@@ -91,6 +91,7 @@ function SubCategory() {
     const seoOnly = isSeoOnlyRole();
     // Creating products / bulk-importing into this sub-category are product writes.
     const canCreateProduct = can("product:create");
+    const canUpdateProduct = can("product:update");
 
     const selectedCategoryObj = useMemo(
         () => categories.find((cat) => String(cat?._id) === String(selectedCategory)),
@@ -188,12 +189,16 @@ function SubCategory() {
     const breadItems = [{ label: "Home" }, { label: "SubCategories", url: "/subcategories" }];
     const home = { icon: "pi pi-home", url: "/" };
 
-    const handleCreateProduct = () => {
+    const buildCreateQuery = () => {
         const params = new URLSearchParams();
         if (selectedCategory) params.set("categoryId", selectedCategory);
         if (id) params.set("subCategoryId", id);
         const query = params.toString();
-        history.push(`/products/create${query ? `?${query}` : ""}`);
+        return query ? `?${query}` : "";
+    };
+
+    const handleCreateProduct = () => {
+        history.push(`/products/create${buildCreateQuery()}`);
     };
 
     const handleDeleteProduct = async (product) => {

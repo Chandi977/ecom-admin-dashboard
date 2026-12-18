@@ -8,7 +8,7 @@ import { handlePostRequest } from "../../services/PostTemplate";
 import { createOverviewField, normalizeOverviewFields, slugifyOverviewFieldKey } from "../../utils/overviewFields";
 import { SpecSchemaBuilder, CommonAttributesEditor, normalizeSpecSchema, pairsToAttributes } from "../../components/CategoryAttributesEditor";
 
-function AddcategoryDialog({ onsuccess }) {
+function AddcategoryDialog({ onsuccess, defaultCategoryId = "" }) {
     const dispatch = useDispatch();
     const [overviewFields, setOverviewFields] = React.useState([]);
     const [specFields, setSpecFields] = React.useState([]);
@@ -46,9 +46,10 @@ function AddcategoryDialog({ onsuccess }) {
     };
 
     const formik = useFormik({
+        enableReinitialize: true,
         initialValues: {
             name: "",
-            category_id: "",
+            category_id: defaultCategoryId,
             meta_title: "",
             meta_description: "",
         },

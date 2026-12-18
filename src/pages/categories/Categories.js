@@ -35,6 +35,20 @@ const sortCategories = (categories = []) =>
         return aIndex - bIndex;
     });
 
+const getNextCategoryId = (categories = []) => {
+    let maxId = -1;
+    let width = 2;
+    for (const cat of categories) {
+        const raw = String(cat?.category_id ?? "").trim();
+        if (/^\d+$/.test(raw)) {
+            width = Math.max(width, raw.length);
+            const num = Number(raw);
+            if (num > maxId) maxId = num;
+        }
+    }
+    return String(maxId + 1).padStart(width, "0");
+};
+
 function Categories() {
     const [selectedRow, setselectedRow] = useState([]);
     const [showDialog, setShowDialog] = useState(false);
@@ -194,10 +208,12 @@ function Categories() {
         const role = localStorage.getItem("role");
         setRole(role);
     }, []);
+    const nextCategoryId = getNextCategoryId(allCategories);
+
     return (
         <>
             <Dialog visible={showDialog} header="Category" style={{ width: "750px" }} onHide={() => setShowDialog(false)}>
-                <AddcategoryDialog onsuccess={onsuccess} />
+                <AddcategoryDialog onsuccess={onsuccess} defaultCategoryId={nextCategoryId} />
             </Dialog>
 
             <div className="Page__Header">

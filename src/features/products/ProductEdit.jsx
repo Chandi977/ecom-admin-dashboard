@@ -1,8 +1,8 @@
-import React, { useEffect } from "react";
-import { useHistory, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useHistory, useLocation, useParams } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { productFormSchema, seoOnlyProductFormSchema } from "../../schemas/productSchema";
+import { productFormSchema, seoOnlyProductFormSchema, collectFormErrorMessages } from "../../schemas/productSchema";
 import { useProduct, useUpdateProduct } from "../../hooks/useProductQuery";
 import { Accordion, AccordionTab } from "primereact/accordion";
 import { Button } from "primereact/button";
@@ -15,12 +15,14 @@ import { InventorySection } from "./components/InventorySection";
 import { DynamicSpecificationSection } from "./components/DynamicSpecificationSection";
 import { SEOSection } from "./components/SEOSection";
 import { FieldVisibilitySection } from "./components/FieldVisibilitySection";
+import { ComboContentsSection } from "./components/ComboContentsSection";
 import { RelatedProductsSection } from "./components/RelatedProductsSection";
 import { can, isSeoOnlyRole } from "../../rbac/permissions";
 
 export const ProductEdit = () => {
     const { id } = useParams();
     const history = useHistory();
+    const [activeIndex, setActiveIndex] = useState([0]);
     // The SEO role can save this form, but PUT /product/update strips everything
     // outside SEO_PRODUCT_FIELDS (id, slug, meta_*, overview_fields, seo). Showing
     // the other sections as editable would look like a bug, so they are omitted.
@@ -52,6 +54,28 @@ export const ProductEdit = () => {
         if (apiResponse?.success && apiResponse?.data) {
             const prod = apiResponse.data;
 
+            const mapCurrentTier = (tier) => ({
+                number: tier.number,
+                // Support both the current (sellingPrice/price) and legacy (SP/MRP) tier shapes.
+                sellingPrice: tier.sellingPrice ?? tier.price ?? tier.SP,
+                originalPrice: tier.originalPrice ?? tier.original_price ?? tier.MRP,
+                discount: tier.discount || 0,
+                packWeight: tier.packWeight ?? tier.pack_weight,
+                stockQuantity: tier.stockQuantity ?? tier.stock_quantity,
+            });
+            const mapLegacyTier = (tier) => ({
+                number: tier.number,
+                sellingPrice: tier.price ?? tier.SP ?? tier.sellingPrice,
+                originalPrice: tier.original_price ?? tier.MRP ?? tier.originalPrice,
+                discount: tier.discount || 0,
+                packWeight: tier.pack_weight,
+                stockQuantity: tier.stock_quantity,
+            });
+            const rawPriceList = prod.pricing?.priceList?.map(mapCurrentTier)
+                || prod.priceList?.map(mapLegacyTier)
+                || [];
+            const priceListForForm = rawPriceList;
+
             const formValues = {
                 name: prod.name || "",
                 product_id: prod.product_id || "",
@@ -59,6 +83,7 @@ export const ProductEdit = () => {
                 brandId: typeof prod.brand === "object" ? prod.brand?._id : prod.brand || "",
                 categoryId: typeof prod.category === "object" ? prod.category?._id : prod.category || "",
                 subCategoryId: typeof prod.subCategory === "object" ? prod.subCategory?._id : prod.subCategory || typeof prod.sub_category === "object" ? prod.sub_category?._id : prod.sub_category || "",
+                isComboPack: false,
                 gst: prod.gst ?? "",
                 model: prod.model || "",
                 hsn_code: prod.hsn_code || "",
@@ -85,22 +110,7 @@ export const ProductEdit = () => {
 
                 pricing: {
                     basePrice: prod.pricing?.basePrice ?? prod.price,
-                    priceList: prod.pricing?.priceList?.map((tier) => ({
-                        number: tier.number,
-                        // Support both the current (sellingPrice/price) and legacy (SP/MRP) tier shapes.
-                        sellingPrice: tier.sellingPrice ?? tier.price ?? tier.SP,
-                        originalPrice: tier.originalPrice ?? tier.original_price ?? tier.MRP,
-                        discount: tier.discount || 0,
-                        packWeight: tier.packWeight ?? tier.pack_weight,
-                        stockQuantity: tier.stockQuantity ?? tier.stock_quantity,
-                    })) || prod.priceList?.map((tier) => ({
-                        number: tier.number,
-                        sellingPrice: tier.price ?? tier.SP ?? tier.sellingPrice,
-                        originalPrice: tier.original_price ?? tier.MRP ?? tier.originalPrice,
-                        discount: tier.discount || 0,
-                        packWeight: tier.pack_weight,
-                        stockQuantity: tier.stock_quantity,
-                    })) || [],
+                    priceList: priceListForForm,
                 },
 
                 inventory: {
@@ -151,7 +161,7 @@ export const ProductEdit = () => {
 
             reset(formValues);
         }
-    }, [apiResponse, reset]);
+    }, [apiResponse, reset, seoOnly]);
 
     const onSubmit = (values) => {
         // Per-product overrides for the category's common fields. Blank entries are
@@ -168,7 +178,7 @@ export const ProductEdit = () => {
             name: values.name,
             product_id: values.product_id,
             slug: values.slug,
-            brand: values.brandId,
+            brand: values.brandId || undefined,
             category: values.categoryId,
             sub_category: values.subCategoryId || undefined,
             // Blank = inherit the category's GST (omitted from the payload).
@@ -273,11 +283,8 @@ export const ProductEdit = () => {
         );
     }
 
-    const errorCount = Object.keys(errors).length +
-        (errors.media ? 1 : 0) +
-        (errors.pricing ? 1 : 0) +
-        (errors.inventory ? 1 : 0) +
-        (errors.seo ? 1 : 0);
+    const errorMessages = collectFormErrorMessages(errors);
+    const errorCount = errorMessages.length;
 
     // Validation covers the whole product, so an SEO-only user can still be
     // blocked by a section that is hidden from them. Name those sections.
@@ -316,13 +323,18 @@ export const ProductEdit = () => {
                 )}
 
                 <div className="card" style={{ background: "#fff", borderRadius: "8px", boxShadow: "0 2px 8px rgba(0,0,0,0.04)", padding: "1.5rem", marginBottom: "1.5rem" }}>
-                    <Accordion multiple activeIndex={[0]}>
+                    <Accordion
+                        multiple
+                        activeIndex={activeIndex}
+                        onTabChange={(event) => setActiveIndex(event.index)}
+                    >
                         <AccordionTab header="Section 1: Basic Information">
                             <BasicInfoSection readOnly={seoOnly} />
                         </AccordionTab>
                         {!seoOnly && (
                         <AccordionTab header="Section 2: Product Images & Media">
                             <MediaUploadSection />
+                            <ComboContentsSection />
                         </AccordionTab>
                         )}
                         {!seoOnly && (
@@ -336,22 +348,22 @@ export const ProductEdit = () => {
                         </AccordionTab>
                         )}
                         {!seoOnly && (
-                        <AccordionTab header="Section 5: Dimensions & Dynamic Specifications">
-                            <DynamicSpecificationSection />
-                        </AccordionTab>
+                            <AccordionTab header="Section 5: Dimensions & Dynamic Specifications">
+                                <DynamicSpecificationSection />
+                            </AccordionTab>
                         )}
                         <AccordionTab header="Section 6: Search Engine Optimization (SEO)">
                             <SEOSection />
                         </AccordionTab>
                         {!seoOnly && (
-                        <AccordionTab header="Section 7: Storefront Field Visibility">
-                            <FieldVisibilitySection />
-                        </AccordionTab>
+                            <AccordionTab header="Section 7: Storefront Field Visibility">
+                                <FieldVisibilitySection />
+                            </AccordionTab>
                         )}
                         {!seoOnly && (
-                        <AccordionTab header="Section 8: Related Products & Buy It With">
-                            <RelatedProductsSection />
-                        </AccordionTab>
+                            <AccordionTab header="Section 8: Related Products & Buy It With">
+                                <RelatedProductsSection />
+                            </AccordionTab>
                         )}
                     </Accordion>
                 </div>
@@ -383,7 +395,7 @@ export const ProductEdit = () => {
                                     an SEO user at fields they cannot see. */}
                                 {seoOnly && hiddenSectionErrors.length > 0
                                     ? `This product is incomplete outside SEO (${hiddenSectionErrors.join(", ")}). A catalog editor has to fill that in before it can be saved.`
-                                    : `Please fix ${errorCount} validation error(s) before saving.`}
+                                    : `Please fix ${errorCount} validation error(s) before saving: ${errorMessages.slice(0, 3).join(" · ")}`}
                             </span>
                         )}
                         {errorCount === 0 && isDirty && (

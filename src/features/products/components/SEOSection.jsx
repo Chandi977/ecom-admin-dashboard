@@ -7,6 +7,7 @@ import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
 import { Checkbox } from "primereact/checkbox";
 import classNames from "classnames";
+import { isComboContentField } from "../../../utils/comboPacks";
 
 export const SEOSection = () => {
     const { control, watch, setValue } = useFormContext();
@@ -22,6 +23,7 @@ export const SEOSection = () => {
     });
 
     const [draggedIndex, setDraggedIndex] = useState(null);
+    const ordinaryFieldCount = fields.filter((field) => !isComboContentField(field)).length;
 
     useEffect(() => {
         if (!selectedCategoryId) return;
@@ -139,14 +141,14 @@ export const SEOSection = () => {
                     />
                 </div>
 
-                {fields.length === 0 ? (
+                {ordinaryFieldCount === 0 ? (
                     <div style={{ padding: "2rem", textAlign: "center", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #dee2e6", color: "#6c757d" }}>
                         <i className="pi pi-list" style={{ fontSize: "1.5rem", marginBottom: "0.5rem", display: "block" }}></i>
                         No overview fields defined. Overview fields will be loaded from category templates if selected.
                     </div>
                 ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                        {fields.map((field, index) => (
+                        {fields.map((field, index) => isComboContentField(field) ? null : (
                             <div
                                 key={field.id}
                                 draggable

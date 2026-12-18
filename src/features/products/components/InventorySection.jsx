@@ -75,11 +75,7 @@ export const InventorySection = () => {
                 description="Trigger low stock alerts when available stock drops below this number"
             />
 
-            <FormInputText
-                name="inventory.warehouse"
-                label="Warehouse Location"
-                placeholder="e.g. Aisle 4, Shelf B"
-            />
+
         </div>
     );
 };

@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useDropzone } from "react-dropzone";
 import { productService } from "../../../services/productService";
+import { DEV } from "../../../services/constants";
 import { Button } from "primereact/button";
 import { ProgressBar } from "primereact/progressbar";
 import { toast } from "react-toastify";
@@ -109,7 +110,7 @@ export const MediaUploadSection = () => {
     const resolveImgUrl = (key) => {
         if (!key) return "";
         if (key.startsWith("http")) return key;
-        return `${import.meta.env.VITE_API_URL || "https://server.prempackaging.com/premind/api"}/getImage?image=${key}`;
+        return `${DEV}/getImage?image=${encodeURIComponent(key)}`;
     };
 
     return (
@@ -206,7 +207,7 @@ export const MediaUploadSection = () => {
                                         alt={`Product gallery ${index}`}
                                         style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", borderRadius: "4px" }}
                                         onError={(e) => {
-                                            e.target.src = `https://server.prempackaging.com/premind/api/getImage?image=${key}`;
+                                            e.currentTarget.onerror = null;
                                         }}
                                     />
 

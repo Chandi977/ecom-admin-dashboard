@@ -1,34 +1,283 @@
-.email-designer{border:1px solid #d5deeb;border-radius:8px;overflow:hidden;background:#fff;--gjs-primary-color:#f5f7fb;--gjs-secondary-color:#334155;--gjs-tertiary-color:#174b91;--gjs-quaternary-color:#2563eb;--gjs-main-color:#f5f7fb;--gjs-font-color:#334155;--gjs-font-color-active:#174b91;--gjs-main-dark-color:rgba(16,32,80,.07);--gjs-secondary-dark-color:rgba(16,32,80,.05)}
-.email-designer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 8px;background:#f5f7fb;border-bottom:1px solid #d5deeb}
-.email-designer-toolbar button,.email-designer-toolbar select{min-height:30px;padding:4px 7px;background:white;border:1px solid #d5deeb;border-radius:4px;color:#243247;font-size:12px;cursor:pointer}
-.email-designer-toolbar i{margin-right:4px}.email-designer-toolbar button:disabled{opacity:.5;cursor:default}
-.email-designer-hint{margin:0;padding:10px 12px;font-size:12px;line-height:1.5;color:#64748b}
-.email-designer-workspace{display:flex;min-width:0;border-top:1px solid #d5deeb}
-.email-designer-host{flex:1;min-width:0;overflow:hidden}
-.email-designer-sidebar{width:220px;flex:0 0 220px;border-left:1px solid #d5deeb;height:720px;overflow:auto;background:#f5f7fb}
-.email-designer-tabs{display:flex;position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #d5deeb}
-.email-designer-tabs button{flex:1;min-width:0;border:0;border-bottom:2px solid transparent;background:white;padding:10px 3px;font-size:11px;cursor:pointer;color:#475569}
-.email-designer-tabs button[aria-selected=true]{color:#174b91;border-bottom-color:#174b91;font-weight:700}
-.email-designer .gjs-cv-canvas{width:100%;height:100%;top:0;background:#e8edf4}
-.email-designer .gjs-block{width:43%;min-height:75px;padding:8px;font-size:11px;box-shadow:none;border:1px solid #d5deeb;background:white}
-.email-designer .gjs-block svg{max-height:34px}.email-designer .gjs-block-label{line-height:1.3}
-.email-designer .gjs-one-bg{background-color:#f5f7fb}.email-designer .gjs-two-color{color:#334155}
-.email-designer .gjs-field{background:white;border:1px solid #d5deeb;color:#243247}
-.email-designer .gjs-sm-sector-title,.email-designer .gjs-block-category .gjs-title{font-weight:600;border-bottom:1px solid #d5deeb;background:#edf1f7}
-.email-designer [hidden]{display:none!important}
-.email-designer button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
-@media(max-width:700px){.email-designer-workspace{flex-direction:column}.email-designer-sidebar{width:100%;flex-basis:auto;height:280px;border-left:0;border-top:1px solid #d5deeb}.email-designer-host{flex:none}.email-designer .gjs-block{width:27%}}
+/* Generated using AppDeploy UI skill */
+.email-designer {
+    --gjs-primary-color: #f5f7fb;
+    --gjs-secondary-color: #334155;
+    --gjs-tertiary-color: #174b91;
+    --gjs-quaternary-color: #2563eb;
+    --gjs-main-color: #f5f7fb;
+    --gjs-font-color: #334155;
+    --gjs-font-color-active: #174b91;
+    --gjs-main-dark-color: rgba(16, 32, 80, 0.07);
+    --gjs-secondary-dark-color: rgba(16, 32, 80, 0.05);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #d5deeb;
+    border-radius: 0.5rem;
+    background: #fff;
+}
 
-.email-designer-guide{font-size:11px;color:#64748b;border-bottom:1px solid #d5deeb}.email-designer-guide summary{padding:6px 10px;cursor:pointer}.email-designer-guide .email-designer-hint{padding-top:0}
+.email-designer-toolbar {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem;
+    border-bottom: 1px solid #d5deeb;
+    background: #f5f7fb;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
 
-.email-designer-toolbar{gap:3px;padding:4px 6px;}
-.email-designer-toolbar button,.email-designer-toolbar select{min-height:26px;padding:3px 5px;font-size:11px;}
-.email-designer-toolbar label{font-size:11px!important;}
-.email-designer-toolbar i{font-size:11px;margin-right:2px;}
-.email-designer-guide summary{padding:4px 8px;font-size:10px;}
-.email-designer-tabs button{padding:7px 2px;font-size:10px;}
+.email-designer-toolbar button,
+.email-designer-toolbar select {
+    min-height: 2rem;
+    flex: 0 0 auto;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid #d5deeb;
+    border-radius: 0.25rem;
+    color: #243247;
+    background: #fff;
+    font-size: 0.6875rem;
+    cursor: pointer;
+}
 
-.email-upload-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;margin:6px;border:1px solid #bfd3ef;border-radius:5px;background:#eef5ff;color:#174b91;font:12px/1.5 Arial,sans-serif;overflow-wrap:anywhere}
-.email-upload-status span{flex:1;min-width:100px}.email-upload-status progress{width:100%;height:7px;accent-color:#174b91}
-.email-upload-status button{border:0;background:transparent;cursor:pointer;color:inherit;padding:5px}
-.email-upload-success{background:#edf9f1;color:#166534;border-color:#bbdfc5}.email-upload-error{background:#fff5ed;color:#9a3412;border-color:#f4caaa}
+.email-designer-toolbar label {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.25rem;
+    color: #475569;
+    font-size: 0.6875rem !important;
+    white-space: nowrap;
+}
+
+.email-designer-toolbar i {
+    margin-right: 0.2rem;
+    font-size: 0.7rem;
+}
+
+.email-designer-toolbar button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.email-designer-guide {
+    border-bottom: 1px solid #d5deeb;
+    color: #64748b;
+    font-size: 0.6875rem;
+}
+
+.email-designer-guide summary {
+    min-height: 2rem;
+    padding: 0.45rem 0.65rem;
+    cursor: pointer;
+}
+
+.email-designer-hint {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.email-designer-guide .email-designer-hint {
+    padding-top: 0;
+}
+
+.email-designer-workspace {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    border-top: 1px solid #d5deeb;
+}
+
+.email-designer-host {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+}
+
+.email-designer-sidebar {
+    width: 13.75rem;
+    height: 720px;
+    flex: 0 0 13.75rem;
+    overflow: auto;
+    border-left: 1px solid #d5deeb;
+    background: #f5f7fb;
+}
+
+.email-designer-tabs {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    display: flex;
+    border-bottom: 1px solid #d5deeb;
+    background: #fff;
+}
+
+.email-designer-tabs button {
+    min-width: 0;
+    min-height: 2.25rem;
+    flex: 1;
+    padding: 0.45rem 0.2rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: #475569;
+    background: #fff;
+    font-size: 0.625rem;
+    cursor: pointer;
+}
+
+.email-designer-tabs button[aria-selected="true"] {
+    border-bottom-color: #174b91;
+    color: #174b91;
+    font-weight: 700;
+}
+
+.email-designer .gjs-cv-canvas {
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: #e8edf4;
+}
+
+.email-designer .gjs-block {
+    width: 43%;
+    min-height: 4.7rem;
+    padding: 0.5rem;
+    border: 1px solid #d5deeb;
+    color: #334155;
+    background: #fff;
+    font-size: 0.6875rem;
+    box-shadow: none;
+}
+
+.email-designer .gjs-block svg {
+    max-height: 2.1rem;
+}
+
+.email-designer .gjs-block-label {
+    line-height: 1.3;
+}
+
+.email-designer .gjs-one-bg {
+    background-color: #f5f7fb;
+}
+
+.email-designer .gjs-two-color {
+    color: #334155;
+}
+
+.email-designer .gjs-field {
+    border: 1px solid #d5deeb;
+    color: #243247;
+    background: #fff;
+}
+
+.email-designer .gjs-sm-sector-title,
+.email-designer .gjs-block-category .gjs-title {
+    border-bottom: 1px solid #d5deeb;
+    background: #edf1f7;
+    font-weight: 600;
+}
+
+.email-designer [hidden] {
+    display: none !important;
+}
+
+.email-designer button:focus-visible,
+.email-designer select:focus-visible,
+.email-designer summary:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.email-upload-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.4rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #bfd3ef;
+    border-radius: 0.35rem;
+    color: #174b91;
+    background: #eef5ff;
+    font: 0.75rem/1.5 Arial, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.email-upload-status span {
+    min-width: 6.25rem;
+    flex: 1;
+}
+
+.email-upload-status progress {
+    width: 100%;
+    height: 0.45rem;
+    accent-color: #174b91;
+}
+
+.email-upload-status button {
+    padding: 0.3rem;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.email-upload-success {
+    border-color: #bbdfc5;
+    color: #166534;
+    background: #edf9f1;
+}
+
+.email-upload-error {
+    border-color: #f4caaa;
+    color: #9a3412;
+    background: #fff5ed;
+}
+
+@container promo-editor (max-width: 45rem) {
+    .email-designer-workspace {
+        flex-direction: column;
+    }
+
+    .email-designer-sidebar {
+        width: 100%;
+        height: 18rem;
+        flex-basis: auto;
+        border-top: 1px solid #d5deeb;
+        border-left: 0;
+    }
+
+    .email-designer-host {
+        flex: none;
+    }
+
+    .email-designer .gjs-block {
+        width: 29%;
+    }
+}
+
+@media (max-width: 40rem) {
+    .email-designer-toolbar {
+        padding: 0.4rem;
+    }
+
+    .email-designer-toolbar button,
+    .email-designer-toolbar select,
+    .email-designer-toolbar label {
+        min-height: 2.5rem;
+    }
+
+    .email-designer .gjs-block {
+        width: 43%;
+    }
+}

@@ -76,7 +76,7 @@ const ROLES_OPS = ["admin", "manager", "general", "catalog-manager"]; // operati
 const ROLES_CATALOG = ["admin", "manager", "general", "seo", "catalog-manager"]; // catalog/analytics pages the seo role also needs
 const ROLES_MERCH = ["admin", "manager", "general"]; // coupons/deals — never granted to catalog-manager
 
-const PromotionalEmailRedirect = () => <Redirect to="/notifications?tab=email" />;
+const PromotionalEmailRedirect = () => <Redirect to="/email" />;
 const EnquiriesRedirect = () => <Redirect to="/enquiries" />;
 
 const App = () => {
@@ -243,7 +243,8 @@ const App = () => {
         { label: "Orders", icon: "pi pi-shopping-cart", to: "/orders", permissions: ["order:read"] },
         { label: "CRM", icon: "pi pi-inbox", to: "/enquiries", permissions: ["lead:read", "contact:write"] },
         { label: "Reviews", icon: "pi pi-star", to: "/reviews", permissions: ["review:read", "review:moderate"] },
-        { label: "Notifications & Email", icon: "pi pi-bell", to: "/notifications", permissions: ["notification:read", "marketing:read", "marketing:write"] },
+        { label: "Notifications", icon: "pi pi-bell", to: "/notifications", permissions: ["notification:read", "notification:write"] },
+        { label: "Email", icon: "pi pi-envelope", to: "/email", permissions: ["marketing:read", "marketing:write"] },
         { label: "Analytics", icon: "pi pi-chart-line", to: "/analytics", permissions: ["analytics:read"] },
         { label: "Demand Signals", icon: "pi pi-chart-bar", to: "/demand-signals", permissions: ["marketing:read"] },
     ];
@@ -327,6 +328,7 @@ const App = () => {
                                 <ProtectedRoute exact path="/reviews" component={Reviews} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/notify" component={Notifications} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/notifications" component={Notifications} allowedRoles={ROLES_OPS} />
+                                <ProtectedRoute exact path="/email" component={Notifications} allowedRoles={ROLES_OPS} />
                                 <ProtectedRoute exact path="/promotional-email" component={PromotionalEmailRedirect} allowedRoles={ROLES_FULL} />
 
                                 {/* Configuration */}

@@ -24,6 +24,7 @@ export const normalizeOverviewFields = (fields, { includeValue = false } = {}) =
             const normalizedField = {
                 key,
                 label,
+                visible: field?.visible !== false,
             };
 
             if (includeValue) {
@@ -50,6 +51,7 @@ export const mergeOverviewFieldsWithTemplate = (templateFields, currentFields) =
         key: field.key,
         label: field.label,
         value: currentFieldMap.get(field.key)?.value || "",
+        visible: currentFieldMap.get(field.key)?.visible ?? field.visible,
     }));
 
     const customFields = normalizedCurrent.filter((field) => !templateKeys.has(field.key));

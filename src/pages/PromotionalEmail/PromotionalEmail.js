@@ -23,6 +23,7 @@ import PromoEmailPreview from "./PromoEmailPreview";
 const EmailDesigner = lazy(() => import("./EmailDesigner"));
 import { normalizeCanvasEmail } from "./normalizeCanvasEmail";
 import { buildEmailDocument } from "./emailBlocks.mjs";
+import "./PromotionalEmail.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -41,68 +42,9 @@ const STATUS_FILTER_OPTIONS = [
     { label: "Unsubscribed", value: "unsubscribed" },
 ];
 
-const PAGE_CSS = `
-.promo-page{width:100%;--promo-navy:#102050;--promo-border:#dce3ed;}
-.promo-page .card{border:1px solid var(--promo-border);box-shadow:none;}
-.promo-page h4{font-size:21px;color:var(--promo-navy);}
-.promo-section-title{font-size:15px;color:var(--promo-navy);border-bottom:1px solid #dce3ed;padding-bottom:6px;margin:14px 0 10px;}
-.promo-page button:focus-visible{outline:3px solid #4478c5;outline-offset:3px;}
-@media(max-width:600px){.promo-page .card{padding:12px;}}
+const PROMO_TAB_KEYS = ["compose", "subscribers", "history"];
 
-.promo-grid{display:grid;grid-template-columns:minmax(0,var(--editor-width,55%)) 16px minmax(0,1fr);gap:0;align-items:start;}
-.promo-grid>div{min-width:0;}
-.promo-divider{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;min-height:160px;border:0;background:transparent;padding:0;}
-.promo-divider:before{content:"";position:absolute;top:0;bottom:0;left:7px;width:2px;background:#dce3ed;}
-.promo-divider:after{content:"";position:absolute;top:260px;left:4px;width:8px;height:48px;border-radius:5px;background:#94a3b8;}
-.promo-divider:hover:after,.promo-divider:focus-visible:after{background:#2563eb;}
-.promo-grid.is-resizing{user-select:none;}
-.promo-grid.is-resizing iframe{pointer-events:none!important;}
-@media(max-width:900px){.promo-grid{grid-template-columns:minmax(0,1fr);gap:24px;}.promo-divider{display:none;}}
-.promo-field{margin-bottom:10px;}
-.promo-message-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-.promo-message-fields .p-inputtext{padding:8px 10px;font-size:13px;}
-.promo-page .p-tabview .p-tabview-nav li .p-tabview-nav-link{padding:10px 14px;font-size:13px;}
-.promo-page .p-tabview .p-tabview-panels{padding:12px 0;}
-.promo-page .promo-field>.p-button,.promo-page .promo-field [aria-label="Email layout"] .p-button,.promo-page .promo-toolbar>.p-button{padding:7px 10px;font-size:12px;}
-@container(max-width:540px){.promo-message-fields{grid-template-columns:1fr;gap:0;}}
-.promo-grid>div:first-child{container-type:inline-size;}
-.promo-field label{display:block;font-weight:600;color:#334155;margin-bottom:.35rem;font-size:.9rem;}
-.promo-field small{color:#94a3b8;}
-.promo-audience{display:flex;flex-direction:column;gap:.55rem;border:1px solid #e5e9f2;border-radius:12px;padding:1rem;}
-.promo-audience-row{display:flex;align-items:flex-start;gap:.6rem;}
-.promo-audience-row .p-checkbox{margin-top:.15rem;}
-.promo-audience-main{display:flex;flex-direction:column;min-width:0;}
-.promo-audience-name{font-weight:600;color:#1f2937;}
-.promo-audience-hint{color:#94a3b8;font-size:.78rem;}
-.promo-audience-count{margin-left:auto;font-weight:700;color:#475569;white-space:nowrap;}
-.promo-total{display:flex;align-items:center;justify-content:space-between;margin-top:.4rem;padding:.75rem 1rem;background:#f0f6ff;border:1px solid #d6e4ff;border-radius:12px;font-weight:600;color:#1d4ed8;}
-.promo-preview-wrap{width:100%;position:sticky;top:16px;}
-.promo-toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:8px;}
-.promo-toolbar .p-inputtext{min-width:220px;}
-.promo-hint-line{color:#64748b;font-size:.85rem;margin:.25rem 0 1rem;}
-/* Dense compose controls keep the editing canvas near the top. */
-.promo-page .card{padding:12px 14px;}
-.promo-page h4{font-size:18px;line-height:1.2;}
-.promo-page .p-tabview .p-tabview-nav li .p-tabview-nav-link{padding:7px 10px;font-size:12px;}
-.promo-page .p-tabview .p-tabview-panels{padding:8px 0;}
-.promo-field{margin-bottom:6px;}
-.promo-field label{font-size:12px;margin-bottom:3px;}
-.promo-message-fields{gap:8px;}
-.promo-message-fields .p-inputtext{padding:6px 8px;font-size:12px;}
-.promo-page .promo-field>.p-button,.promo-page .promo-field [aria-label="Email layout"] .p-button,.promo-page .promo-toolbar>.p-button{padding:5px 8px;font-size:11px;}
-.promo-toolbar{gap:5px;margin-bottom:5px;}
-.promo-hint-line{font-size:11px;margin:2px 0 5px;}
-.promo-section-title{font-size:14px;margin:10px 0 7px;padding-bottom:4px;}
-
-.promo-compose-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin:2px 0 6px;}
-.promo-compose-controls .promo-layout-control{display:flex;align-items:center;gap:8px;margin:0;}
-.promo-compose-controls .promo-layout-control>label{margin:0;white-space:nowrap;}
-.promo-compose-controls .promo-editor-actions{margin:0;gap:5px;}
-@container(max-width:480px){.promo-compose-controls{justify-content:flex-start;}}
-
-`;
-
-function PromotionalEmail({ embedded = false }) {
+function PromotionalEmail({ embedded = false, initialTab = 0, onSectionChange }) {
     const dispatch = useDispatch();
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -110,7 +52,12 @@ function PromotionalEmail({ embedded = false }) {
     // even looking at the audience, subscribers and history needs marketing:read.
     const canWrite = can("marketing:write");
     const canRead = can("marketing:read") || canWrite;
-    const [activeTab, setActiveTab] = useState(0);
+    const [activeTab, setActiveTab] = useState(initialTab);
+    const selectTab = useCallback((index) => {
+        setActiveTab(index);
+        onSectionChange?.(PROMO_TAB_KEYS[index] || "compose");
+    }, [onSectionChange]);
+    useEffect(() => setActiveTab(initialTab), [initialTab]);
     const splitRef = useRef(null);
     const [editorWidth, setEditorWidth] = useState(55);
     const [resizingPanels, setResizingPanels] = useState(false);
@@ -194,7 +141,7 @@ function PromotionalEmail({ embedded = false }) {
             setLayoutMode("custom"); setDocumentHtml(res.data.html.replace(/#unsubscribe-preview/g, "{{unsubscribe_url}}")); setSourceHtml(null);
         }
         setAudiences(Object.fromEntries(AUDIENCE_META.map(a => [a.key, (row.audiences || []).includes(a.key)])));
-        setActiveTab(0);
+        selectTab(0);
     };
 
 
@@ -303,7 +250,7 @@ function PromotionalEmail({ embedded = false }) {
                 toast.success(res.message || "Campaign started");
                 fetchCampaigns();
                 setDraftId(null);
-                setActiveTab(2);
+                selectTab(2);
             }
         } finally {
             setSending(false);
@@ -546,7 +493,6 @@ function PromotionalEmail({ embedded = false }) {
     if (!canRead) {
         return (
             <div className="promo-page">
-                <style>{PAGE_CSS}</style>
                 <div className="grid">
                     <div className="col-12">
                         <div className="card">
@@ -563,36 +509,37 @@ function PromotionalEmail({ embedded = false }) {
 
     return (
         <div className="promo-page">
-            <style>{PAGE_CSS}</style>
             <ConfirmDialog />
 
             <div className="grid">
                 <div className="col-12">
                     <div className="card">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: ".5rem" }}>
+                        <div className="promo-page-header">
                             <div>
                                 {!embedded && <h4 style={{ margin: 0 }}>Promotional Email</h4>}
-                                <p className="promo-hint-line" style={{ margin: ".25rem 0 0" }}>
+                                <p className="promo-hint-line promo-page-intro">
                                     Compose a promotional email, preview it live, and send it to your customers and subscribers.
                                 </p>
                             </div>
-                            <Tag value={`${counts.total?.toLocaleString?.() ?? 0} reachable contacts`} severity="info" icon="pi pi-users" />
+                            <div className="promo-page-actions">
+                                <Tag value={`${counts.total?.toLocaleString?.() ?? 0} reachable contacts`} severity="info" icon="pi pi-users" />
+                            </div>
                         </div>
 
-                        <TabView activeIndex={activeTab} onTabChange={(e) => setActiveTab(e.index)}>
+                        <TabView activeIndex={activeTab} onTabChange={(e) => selectTab(e.index)}>
                             {/* ------------------------------ COMPOSE ------------------------------ */}
                             <TabPanel header="Compose & Send" leftIcon="pi pi-pencil mr-2">
                                 <div ref={splitRef} className={`promo-grid${resizingPanels ? " is-resizing" : ""}`} style={{ "--editor-width": `${editorWidth}%` }}>
                                     {/* Left: editor */}
-                                    <div>
+                                    <div className="promo-editor-pane">
                                         <div className="promo-message-fields">
                                         <div className="promo-field">
-                                            <label>Subject line *</label>
-                                            <InputText value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Flat 20% off all corrugated boxes this week" style={{ width: "100%" }} />
+                                            <label htmlFor="campaign-subject">Subject line *</label>
+                                            <InputText id="campaign-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Flat 20% off all corrugated boxes this week" style={{ width: "100%" }} />
                                         </div>
                                         <div className="promo-field">
-                                            <label>Inbox preview text</label>
-                                            <InputText value={previewText} onChange={(e) => setPreviewText(e.target.value)} placeholder="Short snippet shown after the subject in the inbox" style={{ width: "100%" }} />
+                                            <label htmlFor="campaign-preview-text">Inbox preview text</label>
+                                            <InputText id="campaign-preview-text" value={previewText} onChange={(e) => setPreviewText(e.target.value)} placeholder="Short snippet shown after the subject in the inbox" style={{ width: "100%" }} />
                                         </div>
 
                                         </div>
@@ -669,9 +616,9 @@ function PromotionalEmail({ embedded = false }) {
                                             }
                                         }} />
                                     {/* Right: live preview */}
-                                    <div>
+                                    <div className="promo-preview-pane">
                                         <div className="promo-preview-wrap">
-                                            <label style={{ fontWeight: 600, color: "#334155", marginBottom: ".35rem", display: "block" }}>Live preview</label>
+                                            <h3 className="promo-pane-title">Live preview</h3>
                                             <PromoEmailPreview
                                                 subject={subject}
                                                 previewText={previewText}
@@ -723,8 +670,12 @@ function PromotionalEmail({ embedded = false }) {
                             </TabPanel>
 
                             {/* ------------------------------ HISTORY ------------------------------ */}
-                            <TabPanel header="Drafts & history" leftIcon="pi pi-history mr-2">
-                                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: ".5rem" }}>
+                            <TabPanel header="Campaign history" leftIcon="pi pi-history mr-2">
+                                <div className="promo-history-header">
+                                    <div>
+                                        <h3>Drafts and sent campaigns</h3>
+                                        <p>Open saved drafts, reuse a previous campaign, or review delivery results.</p>
+                                    </div>
                                     <Button label="Refresh" icon="pi pi-refresh" className="p-button-text" onClick={fetchCampaigns} />
                                 </div>
                                 <DataTable value={campaigns} loading={campaignsLoading} paginator rows={10} dataKey="_id" emptyMessage="No campaigns sent yet" responsiveLayout="scroll">

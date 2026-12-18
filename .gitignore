@@ -35,3 +35,4 @@ src/assets/data/config.js
 # Browser test artifacts
 /test-results
 /playwright-report
+.taste-skill/

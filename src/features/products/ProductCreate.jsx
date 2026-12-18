@@ -2,7 +2,7 @@ import React from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { productFormSchema } from "../../schemas/productSchema";
+import { productFormSchema, collectFormErrorMessages } from "../../schemas/productSchema";
 import { useCreateProduct } from "../../hooks/useProductQuery";
 import { Accordion, AccordionTab } from "primereact/accordion";
 import { Button } from "primereact/button";
@@ -14,6 +14,7 @@ import { InventorySection } from "./components/InventorySection";
 import { DynamicSpecificationSection } from "./components/DynamicSpecificationSection";
 import { SEOSection } from "./components/SEOSection";
 import { FieldVisibilitySection } from "./components/FieldVisibilitySection";
+import { ComboContentsSection } from "./components/ComboContentsSection";
 import { can } from "../../rbac/permissions";
 
 export const ProductCreate = () => {
@@ -47,6 +48,11 @@ export const ProductCreate = () => {
             brandId: "",
             categoryId: presetCategoryId,
             subCategoryId: presetSubCategoryId,
+            isComboPack: false,
+            model: "",
+            hsn_code: "",
+            sac_code: "",
+            tax_category: "",
             gst: "",
             common_overrides: {},
             description: "",
@@ -112,11 +118,15 @@ export const ProductCreate = () => {
             name: values.name,
             product_id: values.product_id,
             slug: values.slug,
-            brand: values.brandId,
+            brand: values.brandId || undefined,
             category: values.categoryId,
             sub_category: values.subCategoryId || undefined,
             // Blank = inherit the category's GST (omitted from the payload).
             gst: values.gst === "" || values.gst === undefined || values.gst === null ? undefined : values.gst,
+            model: values.model || undefined,
+            hsn_code: values.hsn_code || undefined,
+            sac_code: values.sac_code || undefined,
+            tax_category: values.tax_category || undefined,
             description: values.description,
             aboutItem: values.aboutItem,
             usage: values.usage,
@@ -194,11 +204,8 @@ export const ProductCreate = () => {
         }
     };
 
-    const errorCount = Object.keys(errors).length +
-        (errors.media ? 1 : 0) +
-        (errors.pricing ? 1 : 0) +
-        (errors.inventory ? 1 : 0) +
-        (errors.seo ? 1 : 0);
+    const errorMessages = collectFormErrorMessages(errors);
+    const errorCount = errorMessages.length;
 
     // Gate the whole entry point: without product:create there is nothing on this
     // page a user could usefully do.
@@ -232,6 +239,7 @@ export const ProductCreate = () => {
                         </AccordionTab>
                         <AccordionTab header="Section 2: Product Images & Media">
                             <MediaUploadSection />
+                            <ComboContentsSection />
                         </AccordionTab>
                         <AccordionTab header="Section 3: Pricing & Quantity Tiers">
                             <PricingSection />
@@ -273,7 +281,7 @@ export const ProductCreate = () => {
                         {errorCount > 0 && (
                             <span style={{ color: "#ef4444", fontWeight: 600, fontSize: "13px", display: "flex", alignItems: "center", gap: "0.25rem" }}>
                                 <i className="pi pi-exclamation-circle"></i>
-                                Please fix {errorCount} validation error(s) before saving.
+                                Please fix {errorCount} validation error(s) before saving: {errorMessages.slice(0, 3).join(" · ")}
                             </span>
                         )}
                         {errorCount === 0 && isDirty && (

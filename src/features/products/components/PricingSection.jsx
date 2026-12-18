@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useFormContext, useFieldArray, Controller } from "react-hook-form";
 import { Button } from "primereact/button";
 import { InputText } from "primereact/inputtext";
@@ -6,7 +6,7 @@ import { FormInputNumber } from "../../../components/FormControls";
 import classNames from "classnames";
 
 export const PricingSection = () => {
-    const { control, register, setValue, watch } = useFormContext();
+    const { control, register, setValue, watch, formState: { errors } } = useFormContext();
     const { fields, append, remove } = useFieldArray({
         control,
         name: "pricing.priceList",

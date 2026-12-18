@@ -153,28 +153,47 @@ function Notifications() {
     const history = useHistory();
     const location = useLocation();
     const requestedTab = new URLSearchParams(location.search).get("tab");
-    const navigation = [
-        ...NOTIFICATION_VIEWS.filter(({ key }) => canRead || key === "requests"),
-        ...(canReadMarketing ? [EMAIL_VIEW] : []),
-    ];
-    const defaultView = location.pathname === "/notify"
-        ? "requests"
-        : canRead ? "history" : canReadMarketing ? "email" : "requests";
-    const activeView = [
-        ...navigation,
-        ...(canWrite ? [COMPOSE_VIEW] : []),
-    ].find(({ key }) => key === requestedTab)
-        || navigation.find(({ key }) => key === defaultView);
+    const requestedEmailView = new URLSearchParams(location.search).get("view");
+    const notificationNavigation = NOTIFICATION_VIEWS.filter(({ key }) => canRead || key === "requests");
+    const defaultNotificationView = location.pathname === "/notify" || !canRead ? "requests" : "history";
+    const isEmailDestination = location.pathname === "/email" || requestedTab === "email";
+    const activeView = isEmailDestination && canReadMarketing
+        ? EMAIL_VIEW
+        : [
+            ...notificationNavigation,
+            ...(canWrite ? [COMPOSE_VIEW] : []),
+        ].find(({ key }) => key === requestedTab)
+            || notificationNavigation.find(({ key }) => key === defaultNotificationView);
     const view = activeView.key;
+    const activeSection = view === "email" ? "email" : "notifications";
     const [emailOpened, setEmailOpened] = useState(view === "email");
     useEffect(() => {
         if (view === "email") setEmailOpened(true);
     }, [view]);
     const viewLocation = (key) => {
-        const params = new URLSearchParams(location.search);
+        if (key === "email") return { pathname: "/email" };
+        const params = new URLSearchParams();
         params.set("tab", key);
         return { pathname: "/notifications", search: `?${params.toString()}` };
     };
+    const primaryNavigation = [
+        {
+            key: "notifications",
+            label: "Notifications",
+            icon: "pi pi-bell",
+            to: viewLocation(defaultNotificationView),
+        },
+        ...(canReadMarketing ? [{
+            key: "email",
+            label: "Email",
+            icon: "pi pi-envelope",
+            to: viewLocation("email"),
+        }] : []),
+    ];
+    const handleEmailSectionChange = useCallback((section) => {
+        const search = section === "compose" ? "" : `?view=${section}`;
+        history.replace({ pathname: "/email", search });
+    }, [history]);
 
     /* ----------------------------- Templates ----------------------------- */
     const [templates, setTemplates] = useState([]);
@@ -499,7 +518,7 @@ function Notifications() {
         <div className="notifications-page">
             <style>{NOTIFICATIONS_PAGE_CSS}</style>
             <header className="notifications-page-header">
-                <h2>Notifications &amp; Email</h2>
+                <h2>{activeSection === "email" ? "Email" : "Notifications"}</h2>
                 {canWrite && view !== "send" && view !== "email" && (
                     <Link to={viewLocation("send")} className="p-button p-component notification-compose-link">
                         <i className="pi pi-plus" aria-hidden="true" />
@@ -508,19 +527,34 @@ function Notifications() {
                 )}
             </header>
 
+            <nav className="notification-primary-navigation" aria-label="Messaging sections">
+                {primaryNavigation.map(({ key, label, icon, to }) => (
+                    <Link
+                        key={key}
+                        to={to}
+                        aria-current={activeSection === key ? "page" : undefined}
+                    >
+                        <i className={icon} aria-hidden="true" />
+                        <span>{label}</span>
+                    </Link>
+                ))}
+            </nav>
+
             <div className="notification-workspace">
-                <nav className="notification-navigation" aria-label="Notifications and email">
-                    {navigation.map(({ key, label, icon }) => (
-                        <Link
-                            key={key}
-                            to={viewLocation(key)}
-                            aria-current={view === key ? "page" : undefined}
-                        >
-                            <i className={icon} aria-hidden="true" />
-                            <span>{label}</span>
-                        </Link>
-                    ))}
-                </nav>
+                {activeSection === "notifications" && (
+                    <nav className="notification-navigation" aria-label="Notification views">
+                        {notificationNavigation.map(({ key, label, icon }) => (
+                            <Link
+                                key={key}
+                                to={viewLocation(key)}
+                                aria-current={view === key ? "page" : undefined}
+                            >
+                                <i className={icon} aria-hidden="true" />
+                                <span>{label}</span>
+                            </Link>
+                        ))}
+                    </nav>
+                )}
 
                 <section className="notification-content" aria-labelledby="notification-view-title">
                     <div className="notification-view-header">
@@ -774,7 +808,11 @@ function Notifications() {
 
                     {canReadMarketing && (emailOpened || view === "email") && (
                         <div className="notification-email" hidden={view !== "email"}>
-                            <PromotionalEmail embedded />
+                            <PromotionalEmail
+                                embedded
+                                initialTab={requestedEmailView === "history" ? 2 : requestedEmailView === "subscribers" ? 1 : 0}
+                                onSectionChange={handleEmailSectionChange}
+                            />
                         </div>
                     )}
                 </section>
